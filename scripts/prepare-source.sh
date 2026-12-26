@@ -14,9 +14,9 @@ fetch() {
     tar -xf "$path" -C "$src"
 }
 base=https://github.com/0c-biggo/0c-ime/releases/download/v$version
-fetch "$base/0c-ime-$version.tar.xz" 65a5dd5632d6e9b18c6b41c1b951c20d822ef7ca5b46c73877230abed5e447a4
-fetch "$base/0c-ime-models-$version.tar.xz" 3d3725450ea56b8e35f6ea3df220cd39da9d957a9e8925da9d874f4288f27018
-fetch https://dl.google.com/go/go1.26.12.linux-amd64.tar.gz 625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+fetch "$base/0c-ime-$version.tar.xz" "$source_sha256"
+fetch "$base/0c-ime-models-$version.tar.xz" "$models_sha256"
+fetch "https://dl.google.com/go/go$go_version.linux-amd64.tar.gz" "$go_sha256"
 mv "$src/0c-ime-$version" "$src/upstream"
 (
     cd "$src/upstream"
