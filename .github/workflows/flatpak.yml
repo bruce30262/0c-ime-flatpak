@@ -2,13 +2,7 @@ name: 0C Flatpak
 on:
   push:
     branches: ['**']
-    paths-ignore:
-      - '**.[mM][dD]'
-      - '**.[mM][aA][rR][kK][dD][oO][wW][nN]'
   pull_request:
-    paths-ignore:
-      - '**.[mM][dD]'
-      - '**.[mM][aA][rR][kK][dD][oO][wW][nN]'
   workflow_dispatch:
   workflow_call:
 
@@ -20,16 +14,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      JOBS: '2'
-      PYTHONDONTWRITEBYTECODE: '1'
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Check tracked files, metadata templates and launchers
         run: |
@@ -42,6 +36,34 @@ jobs:
           fi
           bash tests/test-config.sh
           bash tests/test-menu-launch.sh
+
+      - name: Skip packaging only for Markdown-only changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          build=true
+          # A missing base, a tag or a manual run always gets the full build.
+          if [[ $GITHUB_REF_TYPE == branch && $BASE =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet --no-renames "$BASE" "$GITHUB_SHA" -- \
+               ':(exclude,icase)*.md' ':(exclude,icase)*.markdown'; then
+            build=false
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: checks
+    if: needs.checks.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      JOBS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install tools for the build and isolated desktop test
         run: |
