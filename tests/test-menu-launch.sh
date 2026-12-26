@@ -23,3 +23,28 @@ for i in {1..50}; do grep -qs settings "$LOG" && break; sleep .02; done
 for i in {1..50}; do grep -qs vocab "$LOG" && break; sleep .02; done
 printf '%s\n' 'settings ' 'settings --page vocab' | cmp - "$LOG"
 echo 'PASS missing GUI, direct settings and vocabulary menu actions'
+
+# The upstream GUI reads user-dirs.dirs, not an XDG_DOWNLOAD_DIR environment variable.
+sed "s|^base=.*|base=$tmp|" "$tmp/flatpak/settings-launch" > "$tmp/bin/0c-settings"
+cat > "$tmp/libexec/0c/0c-settings" <<'MOCK'
+#!/bin/sh
+set -eu
+test "$1" = --page && test "$2" = vocab
+test "$XDG_CONFIG_HOME" = "$parent_config/zeroc-settings"
+test -d "$XDG_DATA_HOME/zeroc/Downloads"
+test "$(cat "$XDG_CONFIG_HOME/user-dirs.dirs")" = "XDG_DOWNLOAD_DIR=\"$XDG_DATA_HOME/zeroc/Downloads\""
+MOCK
+chmod +x "$tmp/libexec/0c/0c-settings"
+export XDG_CONFIG_HOME="$tmp/config dir" XDG_DATA_HOME="$tmp/data dir"
+export parent_config="$XDG_CONFIG_HOME"
+mkdir -p "$parent_config"
+echo unchanged > "$parent_config/user-dirs.dirs"
+"$tmp/bin/0c-settings" --page vocab
+echo preserved > "$XDG_DATA_HOME/zeroc/Downloads/test.txt"
+"$tmp/bin/0c-settings" --page vocab
+grep -qx preserved "$XDG_DATA_HOME/zeroc/Downloads/test.txt"
+grep -qx unchanged "$parent_config/user-dirs.dirs"
+# An unusable destination must not silently redirect exports back into tmpfs.
+touch "$tmp/blocked"
+if XDG_DATA_HOME="$tmp/blocked" "$tmp/bin/0c-settings" --page vocab 2>/dev/null; then exit 1; fi
+echo 'PASS private persistent export directory and unchanged parent configuration'

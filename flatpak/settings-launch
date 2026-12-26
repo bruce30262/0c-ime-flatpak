@@ -1,6 +1,18 @@
 #!/bin/sh
 set -eu
 base=@prefix@
+# The sandbox home is temporary. Give only Settings a private XDG download directory.
+umask 077
+downloads="${XDG_DATA_HOME:?}/zeroc/Downloads"
+config="${XDG_CONFIG_HOME:?}/zeroc-settings"
+mkdir -p "$downloads" "$config"
+dirs=$(mktemp "$config/user-dirs.dirs.XXXXXXXX")
+trap 'rm -f "$dirs"' EXIT
+printf 'XDG_DOWNLOAD_DIR="%s"\n' "$downloads" > "$dirs"
+mv -fT "$dirs" "$config/user-dirs.dirs"
+trap - EXIT
+export XDG_CONFIG_HOME="$config"
+
 export ZC_UPDATER="$base/bin/0c-update"
 export LD_LIBRARY_PATH="@webkit_dir@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ]; then

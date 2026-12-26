@@ -20,6 +20,16 @@
 
 切換到靈犀注音後，在 Fcitx5 系統匣圖示上按右鍵，選擇「靈犀注音設定」。若要啟用中英混打或更改選字模式，請先在「輸入習慣」複製一份預設設定，再編輯副本。
 
+### 匯出我的詞彙
+
+在「我的詞彙」按「匯出」後，畫面會顯示完整檔名。要找到匯出的文字檔，請在檔案管理員按 `Ctrl+L`，貼上下列路徑並按 Enter。
+
+```text
+~/.var/app/org.fcitx.Fcitx5/data/zeroc/Downloads/
+```
+
+這是 Flatpak 版的專用資料夾。若要備份，請將匯出的 `.txt` 檔複製到其他位置。
+
 ## 更新
 
 目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版，使用上方的安裝指令直接更新。完成後登出再登入桌面。
