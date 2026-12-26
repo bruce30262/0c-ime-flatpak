@@ -15,6 +15,7 @@ src=$tmp/stage
 mkdir -p "$src"
 source scripts/prepare-source.sh
 bash scripts/webkit.sh "$src/gui"
+bash scripts/build-settings.sh "$src" "$tmp/settings"
 mkdir -p "$src/flatpak" "$src/patches"
 cp config.sh "$src/"
 cp flatpak/{addon.metainfo.xml.in,launch,settings-launch,package.sh,finish.sh} "$src/flatpak/"

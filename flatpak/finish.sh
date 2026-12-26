@@ -7,7 +7,7 @@ cd "$src/flatpak"
 rm -f "$p/bin/0c-update" "$p/bin/0c-mcp" "$p/share/man/man1/0c-mcp.1"
 for tool in 0c-server 0c-update; do install -m755 launch "$p/bin/$tool"; done
 install -m755 settings-launch "$p/bin/0c-settings"
-install -m755 "$src/$gui_archive/bin/0c-settings" "$p/libexec/0c/0c-settings"
+install -m755 "$src/gui/0c-settings" "$p/libexec/0c/0c-settings"
 cp -R "$src/gui/webkit" "$p/"
 cp -R "$src/gui/licenses" "$p/share/licenses"
 strip --strip-unneeded "$p"/lib/fcitx5/lib0c.so "$p"/libexec/0c/0c-{server,update}

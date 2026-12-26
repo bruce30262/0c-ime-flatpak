@@ -5,7 +5,7 @@ dest=$1
 g=$(flatpak info --show-location "$gnome_ref")/files
 lib=$g/$gnome_lib
 mkdir -p "$dest"/{webkit,licenses}
-flatpak info --show-commit "$gnome_ref" > "$dest/licenses/gnome-platform-$gnome.commit"
+flatpak info --show-commit "$gnome_ref" > "$dest/licenses/gnome-sdk-$gnome.commit"
 cp -R "$g"/share/licenses/gnome/{webkit2gtk-4.1,libmanette-0.2,hidapi} "$g/share/licenses/freedesktop-sdk/libevdev" "$dest/licenses/"
 cp -L "$lib"/lib{webkit2gtk-4.1.so.0,javascriptcoregtk-4.1.so.0,manette-0.2.so.0,hidapi-hidraw.so.0,evdev.so.2} "$dest/webkit/"
 cp "$g/$webkit_injected"/*.so "$g/$webkit_helpers"/WebKit*Process "$dest/webkit/"

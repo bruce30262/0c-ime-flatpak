@@ -13,10 +13,10 @@ kde=6.11
 gnome=50
 sdk_ref=org.kde.Sdk/$arch/$kde
 platform_ref=org.kde.Platform/$arch/$kde
-gnome_ref=org.gnome.Platform/$arch/$gnome
+gnome_ref=org.gnome.Sdk/$arch/$gnome
+rust_ref=org.freedesktop.Sdk.Extension.rust-stable/$arch/25.08
 version=0.9.8-1
 upstream_version=${version%-*}
-gui_archive=0c-$upstream_version-linux-amd64
 bundle=fcitx5-0c-ime_${version}_$arch.flatpak
 
 # Source paths embedded in GNOME's x86_64 WebKitGTK binaries.
