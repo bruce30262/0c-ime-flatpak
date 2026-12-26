@@ -9,13 +9,30 @@ if flatpak info "$id" >/dev/null 2>&1; then
     exit 1
 fi
 (cd out && sha256sum -c SHA256SUMS)
-flatpak install --user --noninteractive --bundle "${1:-out/$bundle}"
 dir=$(mktemp -d)
+installed=
 cleanup() {
-    flatpak uninstall --user --noninteractive "$id//$branch" >/dev/null
+    if [[ ${installed:-} ]]; then flatpak uninstall --user --noninteractive "$id//$branch" >/dev/null; fi
     rm -r -- "$dir"
 }
 trap cleanup EXIT
+flatpak --version
+if (( $# )); then
+    previous=$1
+else
+    # Flatpak 1.14 rejects reinstalling an identical bundle. Use a distinct
+    # baseline commit with the same payload when no older release is supplied.
+    previous=$dir/baseline.flatpak
+    start=$SECONDS
+    ostree init --repo="$dir/repo" --mode=archive-z2
+    flatpak build-import-bundle "$dir/repo" "out/$bundle"
+    flatpak build-commit-from --src-ref="runtime/$id/$arch/$branch" --force --subject="Test baseline" --timestamp=2020-01-01 \
+        "$dir/repo" "runtime/$id/$arch/$branch"
+    flatpak build-bundle --runtime "$dir/repo" "$previous" "$id" "$branch"
+    echo "Prepared baseline in $((SECONDS - start)) seconds"
+fi
+flatpak install --user --noninteractive --bundle "$previous"
+installed=1
 old=$(flatpak info --user --show-commit "$id//$branch")
 mkdir -p "$dir/run$runtime_dir"
 cp tests/test-update.py "$dir/"
@@ -26,9 +43,9 @@ check_update() {
 }
 check_update seed
 (cd "$dir/data/zeroc/.local/share" && sha256sum 0c/settings.json zuin/vocab.json > "$dir/before")
-flatpak install --user --noninteractive --reinstall --bundle "out/$bundle"
+flatpak install --user --noninteractive --bundle "out/$bundle"
 new=$(flatpak info --user --show-commit "$id//$branch")
-if [[ $# -gt 0 && $old == "$new" ]]; then echo 'Expected a different commit' >&2; exit 1; fi
+if [[ $old == "$new" ]]; then echo 'Expected a different commit' >&2; exit 1; fi
 echo "Flatpak commit $old -> $new"
 (cd "$dir/data/zeroc/.local/share" && sha256sum -c "$dir/before")
 check_update verify
