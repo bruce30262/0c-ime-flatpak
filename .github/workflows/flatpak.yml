@@ -2,7 +2,13 @@ name: 0C Flatpak
 on:
   push:
     branches: ['**']
+    paths-ignore:
+      - '**.[mM][dD]'
+      - '**.[mM][aA][rR][kK][dD][oO][wW][nN]'
   pull_request:
+    paths-ignore:
+      - '**.[mM][dD]'
+      - '**.[mM][aA][rR][kK][dD][oO][wW][nN]'
   workflow_dispatch:
   workflow_call:
 
