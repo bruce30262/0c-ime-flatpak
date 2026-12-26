@@ -6,14 +6,36 @@ import re
 from urllib.request import urlopen
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("version", help="upstream release version, e.g. 0.9.8-1")
-version = parser.parse_args().version.removeprefix("v")
-if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-[0-9]+", version):
-    parser.error("expected a version like 0.9.8-1")
+group = parser.add_mutually_exclusive_group(required=True)
+group.add_argument("version", nargs="?", help="upstream release version, e.g. 0.9.8-1")
+group.add_argument("--latest", action="store_true", help="print a newer stable version without writing")
+args = parser.parse_args()
+config = Path(__file__).resolve().parents[1] / "config.sh"
+text = config.read_text()
 
-url = f"https://api.github.com/repos/0c-biggo/0c-ime/releases/tags/v{version}"
+
+def version_key(value):
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)", value)
+    if not match:
+        parser.error("expected a version like 0.9.8-1")
+    return tuple(map(int, match.groups()))
+
+
+endpoint = "latest"
+if not args.latest:
+    version = args.version.removeprefix("v")
+    version_key(version)
+    endpoint = f"tags/v{version}"
+url = f"https://api.github.com/repos/0c-biggo/0c-ime/releases/{endpoint}"
 with urlopen(url, timeout=30) as response:
     release = json.load(response)
+if args.latest:
+    version = release["tag_name"].removeprefix("v")
+    current, = re.findall(r"^version=(.+)$", text, re.MULTILINE)
+    if version_key(version) <= version_key(current):
+        raise SystemExit(0)
+if release.get("draft") or release.get("prerelease"):
+    raise SystemExit("Expected a stable upstream release")
 if release["tag_name"] != f"v{version}":
     raise SystemExit("Unexpected release tag")
 
@@ -25,8 +47,10 @@ for key, prefix in (("source_sha256", "0c-ime"), ("models_sha256", "0c-ime-model
         raise SystemExit(f"Missing or invalid SHA-256 for {filename}")
     pins[key] = matches[0].removeprefix("sha256:")
 
-config = Path(__file__).resolve().parents[1] / "config.sh"
-text = config.read_text()
+if args.latest:
+    print(version)
+    raise SystemExit(0)
+
 for key, value in pins.items():
     text, count = re.subn(rf"^{key}=.*$", f"{key}={value}", text, flags=re.MULTILINE)
     if count != 1:

@@ -4,6 +4,7 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -28,6 +29,11 @@ jobs:
         run: |
           python3 tests/check-build-paths.py --source .
           python3 tests/test-privacy.py
+          python3 tests/test-release.py
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            source config.sh
+            [[ $GITHUB_REF_NAME == "v$version" ]]
+          fi
           bash tests/test-config.sh
           bash tests/test-menu-launch.sh
 
@@ -57,6 +63,18 @@ jobs:
           GTK_PYTHON: /usr/bin/python3
         run: bash tests/test-bundle.sh
 
+      - name: Include verified upstream archives and packaging sources for releases
+        if: github.ref_type == 'tag'
+        run: |
+          source config.sh
+          git archive --prefix="0c-ime-flatpak-$version/" -o "out/0c-ime-flatpak-$version.tar.gz" HEAD
+          cp ".cache/0c-ime-$version.tar.xz" ".cache/0c-ime-models-$version.tar.xz" out/
+          cd out
+          echo "$source_sha256  0c-ime-$version.tar.xz" | sha256sum --check
+          echo "$models_sha256  0c-ime-models-$version.tar.xz" | sha256sum --check
+          sha256sum --check SHA256SUMS
+          sha256sum *.tar.gz *.tar.xz > SOURCES.sha256
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fcitx5-0c-ime-x86_64
@@ -66,3 +84,6 @@ jobs:
           path: |
             out/*.flatpak
             out/SHA256SUMS
+            out/*.tar.gz
+            out/*.tar.xz
+            out/SOURCES.sha256

@@ -1,0 +1,86 @@
+"""Exercise the release command against a local remote and offline release metadata."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(HOME=str(self.root), PYTHONPATH=str(self.root),
+                        GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="file")
+        (self.root / "sitecustomize.py").write_text(
+            "import urllib.request, pathlib\n"
+            "urllib.request.urlopen = lambda *a, **k: pathlib.Path(__file__).with_name('release.json').open()\n"
+        )
+        self.command("git", "init", "-b", "main")
+        self.command("git", "init", "--bare", "../origin")
+        self.command("git", "remote", "add", "origin", "../origin")
+        self.command("git", "config", "user.name", "Test")
+        self.command("git", "config", "user.email", "test@example.invalid")
+        (self.repo / "scripts").mkdir()
+        for name in ("release.sh", "scripts/update-version.py"):
+            shutil.copy(ROOT / name, self.repo / name)
+        (self.repo / "config.sh").write_text("version=1.9.0-1\nsource_sha256=a\nmodels_sha256=b\n")
+        self.command("git", "add", ".")
+        self.command("git", "commit", "-m", "Initial")
+        self.command("git", "push", "origin", "main")
+        self.initial = self.command("git", "ls-remote", "origin")
+
+    def command(self, *args, fail=False):
+        result = subprocess.run(args, cwd=self.repo, env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode != 0, fail, result.stderr)
+        return result.stdout.strip()
+
+    def upstream(self, version, missing=False):
+        assets = [{"name": f"{name}-{version}.tar.xz", "digest": "sha256:" + "c" * 64}
+                  for name in ("0c-ime", "0c-ime-models")]
+        (self.root / "release.json").write_text(json.dumps({
+            "tag_name": "v" + version, "assets": assets[:1] if missing else assets
+        }))
+
+    def test_newer_only(self):
+        self.upstream("1.10.0-1")
+        self.command("./release.sh", "--dry-run")
+        self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+        self.command("./release.sh")
+        head = self.command("git", "rev-parse", "HEAD")
+        refs = self.command("git", "ls-remote", "origin")
+        self.assertIn(head + "\trefs/heads/main", refs)
+        self.assertIn(head + "\trefs/tags/v1.10.0-1", refs)
+        self.assertIn("version=1.10.0-1", (self.repo / "config.sh").read_text())
+        self.command("./release.sh")
+        self.upstream("1.9.0-2")
+        self.command("./release.sh")
+        self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
+
+    def test_current_and_duplicate(self):
+        self.command("./release.sh", "--current")
+        self.assertIn("refs/tags/v1.9.0-1", self.command("git", "ls-remote", "origin"))
+        self.command("./release.sh", "--current", fail=True)
+
+    def test_missing_digest_and_dirty_tree(self):
+        self.upstream("1.9.0-2", missing=True)
+        self.command("./release.sh", fail=True)
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+        self.upstream("1.9.0-2")
+        (self.repo / "README.md").write_text("unfinished")
+        self.command("./release.sh", fail=True)
+        self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
+        self.assertEqual("unfinished", (self.repo / "README.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
