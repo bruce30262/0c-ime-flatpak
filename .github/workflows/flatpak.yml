@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Check tracked files, metadata templates and launchers
         run: |
@@ -37,14 +37,16 @@ jobs:
           bash tests/test-config.sh
           bash tests/test-menu-launch.sh
 
-      - name: Skip packaging only for Markdown-only changes
+      - name: Select full builds for releases, manual runs and non-documentation PRs
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           build=true
-          # A missing base, a tag or a manual run always gets the full build.
-          if [[ $GITHUB_REF_TYPE == branch && $BASE =~ ^[0-9a-f]{40}$ ]] &&
+          # Release calls this workflow with the original tag push event.
+          if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_TYPE == branch ]]; then
+            build=false
+          elif [[ $GITHUB_EVENT_NAME == pull_request && $BASE =~ ^[0-9a-f]{40}$ ]] &&
              git cat-file -e "$BASE^{commit}" 2>/dev/null &&
              git diff --quiet --no-renames "$BASE" "$GITHUB_SHA" -- \
                ':(exclude,icase)*.md' ':(exclude,icase)*.markdown'; then
