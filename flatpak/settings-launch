@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+base=@prefix@
+export ZC_UPDATER="$base/bin/0c-update"
+export LD_LIBRARY_PATH="@webkit_dir@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ]; then
+    export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+fi
+exec "$base/libexec/0c/0c-settings" "$@"

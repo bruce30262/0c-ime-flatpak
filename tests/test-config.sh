@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Exercise template propagation without building a second SDK or bundle.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cp -R flatpak patches config.sh "$tmp/"
+sed -i 's/^app=.*/app=org.test.Input/;s/^extension=.*/extension=Demo/;s/^version=.*/version=1.2.3-4/' "$tmp/config.sh"
+source "$tmp/config.sh"
+meta="$tmp/flatpak/$id.metainfo.xml"
+today=$(date -u +%F)
+env -u SOURCE_DATE_EPOCH python3 scripts/render.py "$tmp"
+grep -Fq "date=\"$today\"" "$meta" || grep -Fq "date=\"$(date -u +%F)\"" "$meta"
+TZ=Asia/Taipei SOURCE_DATE_EPOCH=1704067199 python3 scripts/render.py "$tmp"
+grep -Fq 'date="2023-12-31"' "$meta"
+if SOURCE_DATE_EPOCH=invalid python3 scripts/render.py "$tmp" 2>"$tmp/error"; then
+    exit 1
+fi
+grep -q 'Invalid SOURCE_DATE_EPOCH' "$tmp/error"
+echo 'PASS dynamic UTC release date and SOURCE_DATE_EPOCH'
+
+diff -r patches "$tmp/patches"
+grep -Fq "$prefix/bin" "$tmp/flatpak/flatpak-config.h"
+grep -Fq "$runtime_dir" "$tmp/flatpak/flatpak-config.h"
+grep -Fq "$app" "$tmp/flatpak/flatpak-config.h"
+grep -Fq "$runtime_dir" "$tmp/flatpak/launch"
+grep -Fq "$webkit_dir" "$tmp/flatpak/settings-launch"
+grep -Fq "$version" "$tmp/flatpak/$id.metainfo.xml"
+if printf '[Extension %s.Addon]\ndirectory=changed\nsubdirectories=true\n' "$app" |
+    python3 scripts/check-host.py "$app" "$branch" "$addon_dir" 2>"$tmp/error"; then
+    exit 1
+fi
+grep -q 'Unsupported' "$tmp/error"
+echo 'PASS template propagation and incompatible mount detection'

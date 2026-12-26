@@ -1,0 +1,12 @@
+.cache/
+out/
+__pycache__/
+/.local/
+*.py[cod]
+*.flatpak
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.p12

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="addon">
+  <id>@id@</id>
+  <extends>@app@</extends>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <developer id="com.biggo"><name>Funmula Co., Limited</name></developer>
+  <name>0C Zhuyin</name>
+  <name xml:lang="zh-Hant">靈犀注音</name>
+  <summary>Traditional Chinese Zhuyin input with local language models for Fcitx 5</summary>
+  <summary xml:lang="zh-Hant">支援中英混打與本機神經選字的注音輸入法</summary>
+  <url type="homepage">https://github.com/0c-biggo/0c-ime</url>
+  <releases><release version="@version@" date="@release_date@"/></releases>
+</component>

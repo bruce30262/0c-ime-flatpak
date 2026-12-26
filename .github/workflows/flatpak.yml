@@ -1,0 +1,68 @@
+name: 0C Flatpak
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeroc-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      JOBS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check tracked files, metadata templates and launchers
+        run: |
+          python3 tests/check-build-paths.py --source .
+          python3 tests/test-privacy.py
+          bash tests/test-config.sh
+          bash tests/test-menu-launch.sh
+
+      - name: Install tools for the build and isolated desktop test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak dbus-x11 xvfb xauth \
+            fcitx5-frontend-gtk3 gir1.2-gtk-3.0 python3-gi python3-dbus \
+            g++ patch xz-utils curl ca-certificates
+          mkdir -m 700 "$RUNNER_TEMP/zeroc-runtime"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/zeroc-runtime" >> "$GITHUB_ENV"
+          echo "FLATPAK_USER_DIR=$RUNNER_TEMP/zeroc-flatpak" >> "$GITHUB_ENV"
+
+      - name: Install Fcitx5 and runtimes from Flathub
+        run: |
+          ./scripts/install-deps.sh
+          flatpak list --user --columns=ref,active
+
+      - name: Build and check the extension
+        run: ./scripts/build-flatpak.sh
+
+      - name: Test native compatibility and sandbox paths
+        run: bash tests/test-compat.sh
+
+      - name: Install and test offline typing with both selection modes
+        env:
+          GTK_PYTHON: /usr/bin/python3
+        run: bash tests/test-bundle.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fcitx5-0c-ime-x86_64
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            out/*.flatpak
+            out/SHA256SUMS

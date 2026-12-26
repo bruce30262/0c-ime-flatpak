@@ -1,0 +1,27 @@
+#!/bin/sh
+# Only child processes use this private home. Never change Fcitx's HOME.
+set -eu
+base=@prefix@
+case "${0##*/}" in
+    0c-server) tool=0c-server ;;
+    0c-update)
+        if [ "${1:-}" = open-settings ]; then
+            shift
+            if [ ! -x "$base/bin/0c-settings" ] || [ ! -x "$base/libexec/0c/0c-settings" ]; then
+                echo "找不到靈犀注音設定，請重新安裝 0C Flatpak。" >&2
+                exit 1
+            fi
+            if [ "$#" -eq 1 ]; then
+                set -- --page "$1"
+            fi
+            "$base/bin/0c-settings" "$@" </dev/null >/dev/null 2>&1 &
+            exit 0
+        fi
+        tool=0c-update ;;
+    *) exit 1 ;;
+esac
+umask 077
+export HOME="${XDG_DATA_HOME:?}/zeroc"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:?}@runtime_dir@"
+mkdir -p "$HOME/.local/share/zuin" "$HOME/.local/share/0c"
+exec "$base/libexec/0c/$tool" "$@"
