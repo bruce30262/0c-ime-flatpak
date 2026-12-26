@@ -2,12 +2,13 @@
 # Exercise the generated Fcitx5 wrapper with a stand-in for the official GUI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/0c menu.XXXXXXXX")
+export TEST_PREFIX="$tmp"
 trap 'rm -rf -- "$tmp"' EXIT
 cp -R config.sh flatpak patches "$tmp/"
 python3 scripts/render.py "$tmp"
 mkdir -p "$tmp/bin" "$tmp/libexec/0c"
-sed "s|^base=.*|base=$tmp|" "$tmp/flatpak/launch" > "$tmp/bin/0c-update"
+sed 's|^base=.*|base="$TEST_PREFIX"|' "$tmp/flatpak/launch" > "$tmp/bin/0c-update"
 cat > "$tmp/bin/0c-settings" <<'MOCK'
 #!/bin/sh
 echo "settings $*" >> "$LOG"
@@ -25,7 +26,7 @@ printf '%s\n' 'settings ' 'settings --page vocab' | cmp - "$LOG"
 echo 'PASS missing GUI, direct settings and vocabulary menu actions'
 
 # The upstream GUI reads user-dirs.dirs, not an XDG_DOWNLOAD_DIR environment variable.
-sed "s|^base=.*|base=$tmp|" "$tmp/flatpak/settings-launch" > "$tmp/bin/0c-settings"
+sed 's|^base=.*|base="$TEST_PREFIX"|' "$tmp/flatpak/settings-launch" > "$tmp/bin/0c-settings"
 cat > "$tmp/libexec/0c/0c-settings" <<'MOCK'
 #!/bin/sh
 set -eu

@@ -17,7 +17,7 @@ sdk=(flatpak run --sandbox --filesystem="$work" --command=bash
 ' bash "$work"
 "${sdk[@]}" --unshare=network "$gnome_ref" -ec '
     export PATH=/usr/lib/sdk/rust-stable/bin:$PATH CARGO_NET_OFFLINE=true
-    export RUSTFLAGS="--remap-path-prefix=$1=/build"
+    export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$1=/build"
     cd "$1/settings"
     cargo build --release --frozen --features tauri/custom-protocol
     python3 "$1/collect_notices.py" rust --workspace . --target x86_64-unknown-linux-gnu > "$1/NOTICES.txt"
