@@ -10,7 +10,7 @@
 4. 在下載目錄開啟終端機，將下方的 `<flatpak_file>`（含尖括號）換成下載的完整檔名，再執行安裝。
 
    ```sh
-   flatpak install --user --bundle "./<flatpak_file>"
+   flatpak install --user "./<flatpak_file>"
    ```
 
 5. 登出再登入桌面。開啟 Fcitx5 設定，取消勾選「只顯示目前語言」，搜尋「靈犀」並加入目前的輸入法群組。
