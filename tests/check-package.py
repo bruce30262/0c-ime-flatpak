@@ -1,10 +1,11 @@
 """Check extension layout before exporting the bundle."""
 from pathlib import Path
+import configparser
 import gzip
 import json
 import xml.etree.ElementTree as ET
 import sys
-from layout import app, addon, arch, branch, prefix, runtime_dir
+from layout import app, addon, arch, branch, gnome_platform_ref, prefix, runtime_dir
 
 if not __debug__:
     raise SystemExit("Run package checks without Python optimization")
@@ -37,22 +38,52 @@ developer, = component.findall('developer')
 assert developer.attrib == {'id': 'com.biggo'}
 assert len(developer) == 1 and developer.findtext('name') == 'Funmula Co., Limited'
 
-assert f'ref=app/{app}/{arch}/{branch}' in (build/'metadata').read_text()
+manifest = configparser.ConfigParser(interpolation=None)
+manifest.read(build / "metadata")
+assert manifest["Runtime"]["name"] == addon
+assert manifest["ExtensionOf"]["ref"] == f"app/{app}/{arch}/{branch}"
+assert manifest["ExtensionOf"]["runtime"] == gnome_platform_ref
+assert not manifest["Extra Data"].getboolean("NoRuntime", fallback=True)
+gnome_platform, _, gnome_version = gnome_platform_ref.split("/")
+related = manifest[f"Extension {gnome_platform}"]
+assert related["version"] == gnome_version and related["directory"] == "gnome"
+assert related.getboolean("no-autodownload") and not related.getboolean("autodelete", fallback=True)
+
 assert f'Library={prefix}/lib/fcitx5/lib0c\n' in (share/'fcitx5/addon/0c.conf').read_text()
 assert 'Addon=0c\n' in (share/'fcitx5/inputmethod/zuin.conf').read_text()
 for status_icon in ("0c-english", "0c-zhuyin"):
     assert (share/f"icons/hicolor/scalable/status/{status_icon}.svg").is_file()
-assert f"name={addon}" in (build/"metadata").read_text()
 assert runtime_dir in (files/"bin/0c-update").read_text()
-assert f"{prefix}/webkit" in (files/"bin/0c-settings").read_text()
+assert gnome_platform_ref in (files/"bin/0c-settings").read_text()
+assert not (files/"webkit").exists()
+runtime_libraries = ("libwebkit", "libjavascriptcoregtk", "webkitwebprocess",
+                     "webkitnetworkprocess", "libmanette", "libevdev", "libhidapi")
+for path in files.rglob("*"):
+    if path.is_file():
+        assert not path.name.lower().startswith(runtime_libraries), path
 assert not list(share.rglob("*.desktop"))
+licenses = share / "licenses"
+for item in ("LICENSE", "MODIFICATIONS.txt", "internal/simplified/opencc/LICENSE", "nlohmann-json-COPYRIGHT",
+             "legal/copyright", "legal/UNICODE-NOTICE.txt", "Go-LICENSE",
+             "select/LICENSE", "punct/LICENSE", "sandbox.patch", "tray-icons.patch"):
+    assert (licenses / "0c-ime" / item).stat().st_size, item
+notices = (licenses / "0c-settings/NOTICES.txt").read_text(encoding="utf-8")
+crates = notices.split("=" * 78 + "\nRust crate ")[1:]
+assert crates
+for notice in crates:
+    name, version = notice.splitlines()[0].split()
+    assert f"https://static.crates.io/crates/{name}/{name}-{version}.crate" in notice
+    assert len(notice.strip().splitlines()) > 5, name
 assert not (files/"bin/0c-shortcut").exists()
 assert '0c-shortcut' not in (files/'bin/0c-update').read_text()
 dist = json.loads((share/'0c/distribution.json').read_text())
 assert dist['updates'] == 'package-manager' and not dist['model_download']
-for path in ['libexec/0c/0c-settings', 'webkit/libwebkit2gtk-4.1.so.0', 'webkit/WebKitWebProcess',
+for path in ['libexec/0c/0c-settings', 'libexec/0c/settings-launch',
              'lib/fcitx5/lib0c.so', 'bin/0c-settings', 'bin/0c-server', 'bin/0c-update',
              'libexec/0c/0c-server', 'libexec/0c/0c-update', 'libexec/0c/0c-neural',
              'share/0c/data/lexicon.bin', 'share/0c/data/lm.bin',
              'share/0c/neural/select/model.qsel', 'share/0c/neural/punct/model.qsel']:
-    assert (files/path).is_file() and (files/path).stat().st_size, path
+    target = files / path
+    assert target.is_file() and target.stat().st_size, path
+    if path.startswith(("bin/", "libexec/")):
+        assert target.stat().st_mode & 0o111, path

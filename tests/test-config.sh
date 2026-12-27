@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cp -R flatpak patches config.sh "$tmp/"
-sed -i 's/^app=.*/app=org.test.Input/;s/^extension=.*/extension=Demo/;s/^version=.*/version=1.2.3-4/' "$tmp/config.sh"
+sed -i 's/^app=.*/app=org.test.Input/;s/^extension=.*/extension=Demo/;s/^version=.*/version=1.2.3-4/;s/^gnome=.*/gnome=123/' "$tmp/config.sh"
 source "$tmp/config.sh"
 meta="$tmp/flatpak/$id.metainfo.xml"
 today=$(date -u +%F)
@@ -24,7 +24,9 @@ grep -Fq "$prefix/bin" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$runtime_dir" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$app" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$runtime_dir" "$tmp/flatpak/launch"
-grep -Fq "$webkit_dir" "$tmp/flatpak/settings-launch"
+grep -Fq "$prefix" "$tmp/flatpak/settings-launch"
+grep -Fq "$gnome_platform_ref" "$tmp/flatpak/settings-spawn"
+grep -Fq "$app" "$tmp/flatpak/settings-spawn"
 grep -Fq "$version" "$tmp/flatpak/$id.metainfo.xml"
 if printf '[Extension %s.Addon]\ndirectory=changed\nsubdirectories=true\n' "$app" |
     python3 scripts/check-host.py "$app" "$branch" "$addon_dir" 2>"$tmp/error"; then

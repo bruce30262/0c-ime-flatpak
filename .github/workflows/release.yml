@@ -41,7 +41,7 @@ jobs:
           cd assets
           gh release create "$tag" --verify-tag \
             --title "0C IME Flatpak $tag" \
-            --notes "下載 .flatpak 檔案，依照 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。 [上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/$tag)" \
+            --notes "下載 .flatpak 檔案，依照 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/$tag)。" \
             "fcitx5-0c-ime_${version}_x86_64.flatpak" SHA256SUMS \
             "0c-ime-$version.tar.xz" "0c-ime-models-$version.tar.xz" \
             "0c-ime-flatpak-$version.tar.gz" SOURCES.sha256

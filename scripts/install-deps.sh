@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 source ./config.sh
 [[ $(uname -m) == "$arch" ]] || { echo "Requires $arch Linux" >&2; exit 1; }
 missing=()
-for ref in "$app//$branch" "$sdk_ref" "$gnome_ref" "$rust_ref"; do
+for ref in "$app//$branch" "$sdk_ref" "$gnome_ref" "$gnome_platform_ref" "$rust_ref"; do
     if ! flatpak info "$ref" >/dev/null 2>&1; then missing+=("$ref"); fi
 done
 if (( ${#missing[@]} )); then

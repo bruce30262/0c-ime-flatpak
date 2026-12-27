@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Use upstream's Tauri UI, Cargo.lock and the same WebKitGTK as the extension.
+# Use upstream's Tauri UI, Cargo.lock and the SDK matching the settings runtime.
 set -euo pipefail
 source ./config.sh
 src=$1
 work=$2
-mkdir -p "$work"
+mkdir -p "$work" "$src/gui"
 cp -R "$src/upstream/platforms/settings" "$work/settings"
 cp "$src/upstream/scripts/collect_notices.py" "$work/"
 sdk=(flatpak run --sandbox --filesystem="$work" --command=bash
@@ -23,5 +23,6 @@ sdk=(flatpak run --sandbox --filesystem="$work" --command=bash
     python3 "$1/collect_notices.py" rust --workspace . --target x86_64-unknown-linux-gnu > "$1/NOTICES.txt"
 ' bash "$work"
 install -m755 "$work/target/release/0c-settings" "$src/gui/0c-settings"
-install -Dm644 "$work/NOTICES.txt" "$src/gui/licenses/0c-settings/NOTICES.txt"
+python3 scripts/complete-notices.py "$work/NOTICES.txt" > "$work/complete.txt"
+install -Dm644 "$work/complete.txt" "$src/gui/licenses/0c-settings/NOTICES.txt"
 install -m644 "$work/settings/Cargo.lock" "$src/gui/licenses/0c-settings/"

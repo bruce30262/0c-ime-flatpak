@@ -70,7 +70,7 @@ jobs:
       - name: Install tools for the build and isolated desktop test
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak ostree dbus-x11 xvfb xauth \
+          sudo apt-get install -y --no-install-recommends flatpak ostree dbus-x11 xvfb xauth x11-utils \
             fcitx5-frontend-gtk3 gir1.2-gtk-3.0 python3-gi python3-dbus \
             g++ patch xz-utils curl ca-certificates
           mkdir -m 700 "$RUNNER_TEMP/zeroc-runtime"

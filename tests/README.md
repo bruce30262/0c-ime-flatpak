@@ -4,12 +4,13 @@
 
 ## 自動測試
 
-在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 C++20、GNU ld 或 lld、patch、D-Bus、Xvfb、xauth、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
+在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 C++20、GNU ld 或 lld、patch、D-Bus、Xvfb、xauth、xwininfo（Ubuntu 的 x11-utils）、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
 
 ```bash
 export FLATPAK_USER_DIR="$(mktemp -d)"
 python3 -B tests/check-build-paths.py --source .
 python3 -B tests/test-privacy.py
+python3 -B tests/test-release.py
 bash tests/test-config.sh
 bash tests/test-menu-launch.sh
 ./scripts/install-deps.sh
@@ -21,11 +22,14 @@ bash tests/test-bundle.sh
 - 建置先套用兩份原始補丁，在 SDK 裡以原生模式編譯一次 Fcitx5 外掛。這個外掛只供測試。之後才加入生成的 flatpak-config.h、tray-icons.h 和 ZC_FLATPAK=1，編譯要打包的擴充。原生上游直接套用兩份 patch 即可，無須設定 config.sh。
 - 相容性測試使用建置時核對過的上游原始碼，驗證未定義、關閉及啟用 Flatpak 旗標的路徑選擇。模擬沙盒檢查包含錯誤的應用 ID、缺少 runtime 目錄或啟動器、圖示清理。
 - 套件測試需要獨立的 FLATPAK_USER_DIR。若能看到已安裝的 ZeroC，會中止以免覆寫。測試結束時卸載測試用擴充。測試使用暫存設定、獨立 D-Bus、Xvfb 和關閉網路的 Flatpak，檢查實際載入的 lib0c.so、中文輸入、退格、選字、取消、混打、右 Shift、英文鍵盤及模型狀態。
+- `test-runtime.sh` 讀取已安裝的 metadata，以臨時 Flatpak 來源、小型套件和隔離的 user 安裝驗證 GNOME Runtime 自動安裝、清理後保留，以及移除 0C 後的清理行為。若還有程式使用同一個 Runtime，測試會確認它保留到最後一個程式移除。此測試不會清理桌面使用者的套件。
+- `test-settings.py` 在 Xvfb 和無 Session Bus 的沙盒中直接開啟 GNOME 設定視窗，檢查主內容區有顯示，再經 KDE 入口確認 Zenity 權限提示可見。主內容區的像素對比只用來檢出空白視窗。正常選單路徑、文字內容和 Wayland 仍需桌面驗證。
+- `test-menu-launch.sh` 用模擬指令檢查 X11 與 Wayland 環境、設定頁參數、檔案缺失、user 和 system 安裝提示、主機通訊失敗以及其他啟動錯誤。範圍測試涵蓋兩種混裝方向、雙重安裝、查詢失敗和避免重複提醒，並確認提醒後仍會開啟原本指定的頁面。
 - 隱私檢查涵蓋 Git 追蹤檔案、套件內檔案、gzip 內容、常見個人路徑及金鑰格式。未追蹤檔案、舊提交與所有執行期網路行為不在檢查範圍內。
 
 ## 更新測試
 
-預設重新安裝同一份 bundle。若已有可信任的舊包，可改用以下命令。測試會要求兩個 commit 不同，先安裝舊包，在暫存目錄寫入自訂輸入習慣和詞彙，再安裝 out/ 中的新包。
+預設用相同內容建立另一個 commit 作為升級前的基準。若已有可信任的舊包，可改用以下命令。測試會要求兩個 commit 不同，先安裝舊包，在暫存目錄寫入自訂輸入習慣和詞彙，再安裝 out/ 中的新包。
 
 ```bash
 bash tests/test-bundle.sh /path/to/previous.flatpak
@@ -39,3 +43,5 @@ bash tests/test-bundle.sh /path/to/previous.flatpak
 2. 用合成資料確認密碼欄位、隱私輸入、清除學習紀錄及詞庫匯入匯出。同時安裝原生版時，確認不會寫入另一版的資料。
 3. 以舊版真實資料格式的測試檔驗證跨版本更新、回復、磁碟不足、更新中斷，以及舊引擎仍運作時的行為。
 4. 更換發行版、桌面、顯示驅動或 Fcitx5 父應用後重跑測試。檢查網路行為、相依套件安全更新與對應原始碼後再發佈。
+5. 在測試帳號中分別測試同為 system、同為 user 的安裝和升級。查驗 `flatpak list --columns=application,branch,installation`，確認清理不會移除仍被其他程式使用的 Runtime。請勿在平常使用的安裝範圍執行自動清理測試。
+6. 連續切換桌面而不重開機，確認 KDE 側的 Fcitx5 與 GNOME 側的設定視窗載入同一個 0C commit。X11 的設定視窗應停用 DMA-BUF，Wayland 應使用目前登入階段的顯示環境。測試限制權限時只覆寫單次啟動參數，另驗證畫面提供的直接啟動指令。

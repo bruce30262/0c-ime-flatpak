@@ -51,6 +51,9 @@ echo "Flatpak commit $old -> $new"
 check_update verify
 location=$(flatpak info --user --show-location "$id//$branch")
 python3 -B tests/check-build-paths.py "$location/files"
+bash tests/test-runtime.sh "$location/metadata"
+flatpak info --show-commit "$gnome_platform_ref"
 unset WAYLAND_DISPLAY WAYLAND_SOCKET PYTHONOPTIMIZE
 export XDG_SESSION_TYPE=x11 NO_AT_BRIDGE=1
+timeout -k 10 90 dbus-run-session -- xvfb-run -a "${GTK_PYTHON:-python3}" -B tests/test-settings.py
 timeout 240 dbus-run-session -- xvfb-run -a bash tests/input-session.sh
