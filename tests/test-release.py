@@ -66,6 +66,36 @@ class ReleaseTests(unittest.TestCase):
         self.command("./release.sh")
         self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
 
+    def test_plain_version_then_revision(self):
+        self.upstream("1.9.1")
+        self.assertIn("v1.9.1", self.command("./release.sh", "--dry-run"))
+        self.command("./release.sh")
+        refs = self.command("git", "ls-remote", "origin")
+        self.assertIn("refs/tags/v1.9.1", refs)
+        self.command("./release.sh")
+        self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
+        self.upstream("1.9.1-1")
+        self.command("./release.sh")
+        revised = self.command("git", "ls-remote", "origin")
+        self.assertIn("refs/tags/v1.9.1-1", revised)
+        self.upstream("1.9.1")
+        self.command("./release.sh")
+        self.assertEqual(revised, self.command("git", "ls-remote", "origin"))
+
+    def test_plain_current(self):
+        self.upstream("1.9.2")
+        self.command("python3", "scripts/update-version.py", "1.9.2")
+        self.command("git", "commit", "-am", "Set version without revision")
+        self.command("git", "push", "origin", "main")
+        self.command("./release.sh", "--current")
+        self.assertIn("refs/tags/v1.9.2", self.command("git", "ls-remote", "origin"))
+
+    def test_invalid_version(self):
+        for version in ("1.9.1-rc1", "1.9", "1.9.1-", "1.9.1.2"):
+            self.upstream(version)
+            self.command("./release.sh", fail=True)
+        self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
+
     def test_current_and_duplicate(self):
         self.command("./release.sh", "--current")
         self.assertIn("refs/tags/v1.9.0-1", self.command("git", "ls-remote", "origin"))

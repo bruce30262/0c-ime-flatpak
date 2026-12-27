@@ -7,7 +7,7 @@ from urllib.request import urlopen
 
 parser = argparse.ArgumentParser(description=__doc__)
 group = parser.add_mutually_exclusive_group(required=True)
-group.add_argument("version", nargs="?", help="upstream release version, e.g. 0.9.8-1")
+group.add_argument("version", nargs="?", help="upstream release version, e.g. 0.9.9 or 0.9.9-1")
 group.add_argument("--latest", action="store_true", help="print a newer stable version without writing")
 args = parser.parse_args()
 config = Path(__file__).resolve().parents[1] / "config.sh"
@@ -15,10 +15,10 @@ text = config.read_text()
 
 
 def version_key(value):
-    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)", value)
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9]+))?", value)
     if not match:
-        parser.error("expected a version like 0.9.8-1")
-    return tuple(map(int, match.groups()))
+        parser.error("expected a version like 0.9.9 or 0.9.9-1")
+    return tuple(map(int, match.groups(default="0")))
 
 
 endpoint = "latest"

@@ -15,7 +15,7 @@ die() { echo "$*" >&2; exit 1; }
 
 if $current; then
     version=$(sed -n 's/^version=//p' config.sh)
-    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || die "Invalid config version"
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]] || die "Invalid config version"
 else
     version=$(python3 scripts/update-version.py --latest)
     if [[ -z $version ]]; then
