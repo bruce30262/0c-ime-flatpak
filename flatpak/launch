@@ -22,6 +22,30 @@ case "${0##*/}" in
     *) exit 1 ;;
 esac
 umask 077
+# A retained Wayland frontend may need to start a new server after an update.
+if [ -f "$base/.updated" ] && [ -z "${ZC_LATEST:-}" ] && [ "${1:-}" != status ]; then
+    exec flatpak-spawn --latest-version --env=ZC_LATEST=1 "$base/bin/$tool" "$@"
+fi
+# Fcitx asks for menu status on startup and periodically. Check for an old
+# server just once in this sandbox, off the input path. CLI calls from
+# Settings must never trigger the startup check.
+check_startup() {
+    # flatpak-spawn can share /tmp with its parent and reuse sandbox PIDs.
+    while IFS='=' read -r key instance; do
+        [ "$key" != instance-id ] || break
+    done < /.flatpak-info
+    case "$instance" in ''|*[!0-9]*) return 0 ;; esac
+    marker=/tmp/0c-startup-$instance-$PPID
+    [ ! -d "$marker" ] && [ "$(readlink "/proc/$PPID/exe")" = /app/bin/fcitx5-bin ] &&
+        mkdir "$marker" 2>/dev/null || return 0
+    if [ -S "${XDG_RUNTIME_DIR:?}@runtime_dir@/0c/0c.sock" ]; then
+        ("$base/bin/0c-handover" --startup || rmdir "$marker") </dev/null >/dev/null &
+    fi
+}
+if [ "$tool" = 0c-update ] && [ "${1:-}" = status ] && [ "${2:-}" = --json ] &&
+    [ ! -f "$base/.updated" ]; then
+    check_startup
+fi
 export HOME="${XDG_DATA_HOME:?}/zeroc"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:?}@runtime_dir@"
 mkdir -p "$HOME/.local/share/zuin" "$HOME/.local/share/0c"

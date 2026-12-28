@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Publish only a newer stable upstream release. Use --current for the first tag.
+# --current tags the configured version. --rebuild=N keeps its existing release intact.
 set -euo pipefail
 cd "$(dirname "$0")"
 current=false
+suffix=
 dry_run=false
 for arg in "$@"; do
     case "$arg" in
         --current) current=true ;;
+        --rebuild=*)
+            revision=${arg#*=}
+            [[ $revision =~ ^[1-9][0-9]*$ ]] || { echo "Expected a positive rebuild number" >&2; exit 2; }
+            current=true
+            suffix=-flatpak.$revision ;;
         --dry-run) dry_run=true ;;
-        *) echo "Usage: ./release.sh [--current] [--dry-run]" >&2; exit 2 ;;
+        *) echo "Usage: ./release.sh [--current | --rebuild=N] [--dry-run]" >&2; exit 2 ;;
     esac
 done
 die() { echo "$*" >&2; exit 1; }
@@ -23,7 +29,7 @@ else
         exit 0
     fi
 fi
-tag=v$version
+tag=v$version$suffix
 echo "Release target: $tag"
 if $dry_run; then
     echo "Dry run only. No files or refs changed."

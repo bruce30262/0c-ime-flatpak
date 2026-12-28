@@ -96,6 +96,23 @@ class ReleaseTests(unittest.TestCase):
             self.command("./release.sh", fail=True)
         self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
 
+    def test_rebuild_keeps_upstream_pins_and_original_tag(self):
+        self.command("./release.sh", "--current")
+        original = self.command("git", "rev-parse", "v1.9.0-1")
+        pins = (self.repo / "config.sh").read_text()
+        self.command("git", "commit", "--allow-empty", "-m", "Packaging update")
+        self.command("git", "push", "origin", "main")
+        self.command("./release.sh", "--rebuild=1")
+        self.assertEqual(original, self.command("git", "rev-parse", "v1.9.0-1"))
+        self.assertEqual(self.command("git", "rev-parse", "HEAD"),
+                         self.command("git", "rev-parse", "v1.9.0-1-flatpak.1"))
+        self.assertEqual(pins, (self.repo / "config.sh").read_text())
+        for revision in ("1", "", "0", "-1", "01", "a"):
+            self.command("./release.sh", "--rebuild=" + revision, fail=True)
+        self.upstream("1.9.1")
+        self.command("./release.sh")
+        self.assertIn("refs/tags/v1.9.1", self.command("git", "ls-remote", "origin"))
+
     def test_current_and_duplicate(self):
         self.command("./release.sh", "--current")
         self.assertIn("refs/tags/v1.9.0-1", self.command("git", "ls-remote", "origin"))

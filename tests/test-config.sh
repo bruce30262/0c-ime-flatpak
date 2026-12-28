@@ -24,6 +24,7 @@ grep -Fq "$prefix/bin" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$runtime_dir" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$app" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$runtime_dir" "$tmp/flatpak/launch"
+for key in "$app" "$prefix" "$runtime_dir"; do grep -Fq "$key" "$tmp/flatpak/0c-handover"; done
 grep -Fq "$prefix" "$tmp/flatpak/settings-launch"
 grep -Fq "$gnome_platform_ref" "$tmp/flatpak/settings-spawn"
 grep -Fq "$app" "$tmp/flatpak/settings-spawn"

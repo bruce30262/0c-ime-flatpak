@@ -6,6 +6,11 @@ p=$prefix
 cd "$src/flatpak"
 rm -f "$p/bin/0c-update" "$p/bin/0c-mcp" "$p/share/man/man1/0c-mcp.1"
 for tool in 0c-server 0c-update; do install -m755 launch "$p/bin/$tool"; done
+install -m755 0c-handover "$p/bin/0c-handover"
+# Before flatpak/flatpak@ee9f87b, Flatpak looks for .ref under the mount
+# directory before locking the extension's real .ref. Keep the old menu
+# launchers available until the desktop releases the previous Fcitx process.
+install -Dm644 /dev/null "$p/$addon_dir/$extension/.ref"
 install -m755 settings-spawn "$p/bin/0c-settings"
 install -m755 settings-launch "$p/libexec/0c/settings-launch"
 install -m755 "$src/gui/0c-settings" "$p/libexec/0c/0c-settings"

@@ -1,0 +1,111 @@
+#!/usr/bin/python3 -I
+"""Refresh the private 0C engine after an update. Never restart Fcitx itself."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+BASE = Path('@prefix@')
+
+
+def engine(address, op='health'):
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(2)
+        try:
+            sock.connect(str(address))
+        except (FileNotFoundError, ConnectionRefusedError):
+            return None
+        if op == 'probe':
+            # During drain the server closes IPC connections before it finishes
+            # saving. Wait for the listener itself to disappear, not a reply.
+            return True
+        payload = json.dumps({'op': op}).encode()
+        sock.sendall(struct.pack('<I', len(payload)) + payload)
+        with sock.makefile('rb') as stream:
+            header = stream.read(4)
+            if not header and op == 'drain':
+                return None
+            size, = struct.unpack('<I', header)
+            if not 0 < size <= 1 << 20:
+                raise ValueError('invalid engine reply')
+            reply = json.loads(stream.read(size))
+            if reply.get('ok') is not True:
+                raise ValueError('engine rejected ' + op)
+            return reply['info']
+
+
+def start_engine(address, version):
+    subprocess.Popen([BASE / 'bin/0c-server', '-data', BASE / 'share/0c/data'],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(60):
+        time.sleep(.1)
+        info = engine(address)
+        if info and info['version'] == version:
+            return
+    raise RuntimeError('未能確認新版 0C 引擎已啟動，請稍後再試。')
+
+
+def identity(address, deployment):
+    # A rollback and re-install can return to the same Flatpak commit with a
+    # different running server. Its socket is replaced on every new launch.
+    stat = address.stat()
+    return f'{deployment} {stat.st_ino} {stat.st_ctime_ns}'
+
+
+def handover(address, marker, deployment, version, activate):
+    info = engine(address)
+    if not info and not activate:
+        return  # Fcitx will start it on the first keystroke.
+    if info and info['version'] == version and marker.read() == identity(address, deployment):
+        return
+    subprocess.run([BASE / 'libexec/0c/0c-server', '-check-data', '-data',
+                    BASE / 'share/0c/data'], timeout=15, check=True)
+    if (BASE / '.updated').exists() or not os.access(BASE / 'bin/0c-server', os.X_OK):
+        raise RuntimeError('套件已變更，請重新執行。')
+    info = engine(address)
+    if info:
+        if info['composing'] != '0':
+            raise RuntimeError('請先完成選字與組字，再試一次。')
+        engine(address, 'drain')
+        for _ in range(60):
+            time.sleep(.1)
+            if not engine(address, 'probe'):
+                break
+        else:
+            raise RuntimeError('舊引擎尚未結束，請稍後再試。')
+    start_engine(address, version)
+    marker.seek(0)
+    marker.truncate()
+    marker.write(identity(address, deployment))
+
+
+def main(mode):
+    if os.environ.get('FLATPAK_ID') != '@app@' or mode not in ('--startup', '--activate'):
+        sys.exit('請在 Fcitx5 Flatpak 中執行 0c-handover --activate。')
+    runtime = Path(os.environ['XDG_RUNTIME_DIR'] + '@runtime_dir@')
+    # Repackaged releases may report the same upstream version.
+    deployment = next((item for line in Path('/.flatpak-info').read_text().splitlines()
+                       if line.startswith('app-extensions=')
+                       for item in line.split('=', 1)[1].split(';') if item.startswith('@id@=')), None)
+    if not deployment:
+        raise RuntimeError('找不到 0C 擴充套件，請確認安裝範圍。')
+    version = json.loads((BASE / 'share/0c/distribution.json').read_text())['version']
+    with (runtime / '0c-handover.lock').open('a+') as marker:
+        fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        marker.seek(0)
+        handover(runtime / '0c/0c.sock', marker, deployment, version, mode == '--activate')
+    if mode == '--activate':
+        print(f'0C {version} 輸入引擎已就緒。')
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1] if len(sys.argv) == 2 else '')
+    except (OSError, subprocess.SubprocessError, ValueError, struct.error, KeyError, RuntimeError) as exc:
+        sys.exit(f'0C 無法切換引擎，{exc}')

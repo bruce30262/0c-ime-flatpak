@@ -10,6 +10,7 @@
 export FLATPAK_USER_DIR="$(mktemp -d)"
 python3 -B tests/check-build-paths.py --source .
 python3 -B tests/test-privacy.py
+python3 -B tests/test-handover.py
 python3 -B tests/test-release.py
 bash tests/test-config.sh
 bash tests/test-menu-launch.sh
@@ -36,6 +37,12 @@ bash tests/test-bundle.sh /path/to/previous.flatpak
 ```
 
 測試核對設定檔與自訂詞庫的 SHA-256、查詢詞彙、確認更新由套件管理員負責，並檢查內建更新及模型下載指令被拒絕。輸入測試另使用全新暫存設定。跨上游版本時若資料格式有合法變動，請另驗證遷移前後的內容。
+
+自動測試不會重啟桌面的 Fcitx5。請在測試帳號中從舊版升級，並分別檢查 Fcitx5 插件與 0C 引擎。在各程序的 `/proc/<PID>/root` 下讀取 `.flatpak-info` 的 `app-extensions`，確認載入的套件 commit。
+
+1. 先輸入「你好」，確定舊引擎正在執行。安裝新包後，若 Fcitx5 提供「重啟」，手動重啟並確認插件和引擎都換新。若引擎尚未啟動，確認初次輸入仍可啟動。
+2. 桌面不允許重啟時，保留原 Fcitx5。組字期間執行 README 的 `--activate`，確認拒絕切換且仍可完成「你好」。完成組字後再次執行，確認只有引擎換新，重複執行不重啟引擎。
+3. 再次輸入「你好」，開啟新版設定，確認沒有常駐的交接程序。另測上游版號相同但打包 commit 不同的更新，以及舊版選單已失效時的設定啟動指令。
 
 ## 發佈前還要實測
 

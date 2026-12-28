@@ -15,6 +15,7 @@ if (build.is_symlink() or (build / 'metadata').is_symlink() or
         (build / 'files').is_symlink() or any(p.is_symlink() for p in (build / 'files').rglob("*"))):
     raise SystemExit("Unexpected symlink in extension")
 files = build / 'files'
+assert (files / Path(prefix).relative_to('/app') / '.ref').read_bytes() == b''
 share = files / 'share'
 
 # The small compressed catalog must contain exactly the public MetaInfo.
@@ -79,7 +80,7 @@ assert '0c-shortcut' not in (files/'bin/0c-update').read_text()
 dist = json.loads((share/'0c/distribution.json').read_text())
 assert dist['updates'] == 'package-manager' and not dist['model_download']
 for path in ['libexec/0c/0c-settings', 'libexec/0c/settings-launch',
-             'lib/fcitx5/lib0c.so', 'bin/0c-settings', 'bin/0c-server', 'bin/0c-update',
+             'lib/fcitx5/lib0c.so', 'bin/0c-settings', 'bin/0c-handover', 'bin/0c-server', 'bin/0c-update',
              'libexec/0c/0c-server', 'libexec/0c/0c-update', 'libexec/0c/0c-neural',
              'share/0c/data/lexicon.bin', 'share/0c/data/lm.bin',
              'share/0c/neural/select/model.qsel', 'share/0c/neural/punct/model.qsel']:

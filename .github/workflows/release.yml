@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?(-flatpak\.[1-9][0-9]*)?$ ]]
           gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
           cd assets
           sha256sum --check SHA256SUMS
@@ -36,12 +36,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag=$GITHUB_REF_NAME
-          version=${tag#v}
+          package=${tag#v}
+          version=${package%-flatpak.*}
+          options=()
+          # Rebuilds of older upstream releases must not displace Latest.
+          if [[ $package != "$version" ]]; then options+=(--latest=false); fi
           [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
           cd assets
-          gh release create "$tag" --verify-tag \
+          gh release create "$tag" --verify-tag "${options[@]}" \
             --title "0C IME Flatpak $tag" \
-            --notes "下載 .flatpak 檔案，依照 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/$tag)。" \
-            "fcitx5-0c-ime_${version}_x86_64.flatpak" SHA256SUMS \
+            --notes "下載 .flatpak 檔案，依照 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。更新後請重啟 Fcitx5。若桌面不提供重啟，請參閱[更新說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#更新)。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/v$version)。" \
+            "fcitx5-0c-ime_${package}_x86_64.flatpak" SHA256SUMS \
             "0c-ime-$version.tar.xz" "0c-ime-models-$version.tar.xz" \
-            "0c-ime-flatpak-$version.tar.gz" SOURCES.sha256
+            "0c-ime-flatpak-$package.tar.gz" SOURCES.sha256

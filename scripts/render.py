@@ -35,6 +35,6 @@ def render(src, dest):
     f'#define ZC_FLATPAK_RUNTIME "{values["runtime_dir"]}"\n'
 )
 
-for path in ("flatpak/launch", "flatpak/settings-launch", "flatpak/settings-spawn"):
+for path in ("flatpak/0c-handover", "flatpak/launch", "flatpak/settings-launch", "flatpak/settings-spawn"):
     render(root/path, root/path)
 render(root/"flatpak/addon.metainfo.xml.in", root/"flatpak"/f'{values["id"]}.metainfo.xml')

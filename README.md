@@ -43,7 +43,17 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 ## 更新
 
-目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版。依照[下載與安裝](#下載與安裝)第 4 步確認 `org.fcitx.Fcitx5.Addon.ZeroC` 和 Fcitx5 的範圍一致，再用第 5 步的對應指令更新。完成後登出再登入桌面。
+目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版。依照[下載與安裝](#下載與安裝)第 4 步確認 `org.fcitx.Fcitx5.Addon.ZeroC` 和 Fcitx5 的範圍一致，再用第 5 步的對應指令更新。
+
+**安裝完成後，請先完成組字，再從 Fcitx5 右鍵選單選「重啟」。** 重新啟動時，0C 會檢查背景引擎，必要時切換到新版。可在「靈犀注音設定」的「總覽」確認「目前執行的輸入引擎」版本。
+
+若桌面不提供「重啟」（例如 Cinnamon Wayland），或引擎版本仍未更新，可以執行以下指令，無須登出。此指令適用於包含 `0c-handover` 的新版套件。
+
+```sh
+flatpak run --command=/app/addons/ZeroC/bin/0c-handover org.fcitx.Fcitx5//stable --activate
+```
+
+這條指令只切換背景引擎。新版設定可立即開啟，Fcitx5 載入的插件則在桌面下次啟動 Fcitx5 時才會換新。從 v0.9.9 或更早版本升級後，若舊選單無法開啟設定，請參考[常見問題](#flatpak-常見問題)中的啟動指令。
 
 ## 移除
 
