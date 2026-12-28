@@ -30,6 +30,8 @@ bash tests/test-bundle.sh
 
 ## 更新測試
 
+`python3 tests/test-release.py` 在暫存 Git 倉庫測試發版，不會推送到 GitHub。若上游版本是 `0.9.9` 或 `0.9.9-1`，可用 `./release.sh --rebuild=2 --dry-run` 預覽 `v0.9.9-2`。拿掉 `--dry-run` 後會檢查既有標籤並推送重打包版本，不改動 `config.sh` 的上游版本與雜湊，也不會取代 Latest。上游與重打包共用數字版號，請選比既有修訂更高的數字。
+
 預設用相同內容建立另一個 commit 作為升級前的基準。若已有可信任的舊包，可改用以下命令。測試會要求兩個 commit 不同，先安裝舊包，在暫存目錄寫入自訂輸入習慣和詞彙，再安裝 out/ 中的新包。
 
 ```bash

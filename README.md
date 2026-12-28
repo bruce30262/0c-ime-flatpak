@@ -53,7 +53,7 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 flatpak run --command=/app/addons/ZeroC/bin/0c-handover org.fcitx.Fcitx5//stable --activate
 ```
 
-這條指令只切換背景引擎。新版設定可立即開啟，Fcitx5 載入的插件則在桌面下次啟動 Fcitx5 時才會換新。從 v0.9.9 或更早版本升級後，若舊選單無法開啟設定，請參考[常見問題](#flatpak-常見問題)中的啟動指令。
+這條指令只切換背景引擎。新版設定可立即開啟，Fcitx5 載入的插件則在桌面下次啟動 Fcitx5 時才會換新。從不含 `0c-handover` 的舊套件（包括最初發布的 v0.9.9）升級後，若舊選單無法開啟設定，請參考[常見問題](#flatpak-常見問題)中的啟動指令。
 
 ## 移除
 

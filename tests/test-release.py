@@ -102,16 +102,29 @@ class ReleaseTests(unittest.TestCase):
         pins = (self.repo / "config.sh").read_text()
         self.command("git", "commit", "--allow-empty", "-m", "Packaging update")
         self.command("git", "push", "origin", "main")
-        self.command("./release.sh", "--rebuild=1")
+        self.command("./release.sh", "--rebuild=2")
         self.assertEqual(original, self.command("git", "rev-parse", "v1.9.0-1"))
         self.assertEqual(self.command("git", "rev-parse", "HEAD"),
-                         self.command("git", "rev-parse", "v1.9.0-1-flatpak.1"))
+                         self.command("git", "rev-parse", "v1.9.0-2"))
         self.assertEqual(pins, (self.repo / "config.sh").read_text())
-        for revision in ("1", "", "0", "-1", "01", "a"):
+        for revision in ("1", "2", "", "0", "-1", "01", "a"):
             self.command("./release.sh", "--rebuild=" + revision, fail=True)
         self.upstream("1.9.1")
         self.command("./release.sh")
         self.assertIn("refs/tags/v1.9.1", self.command("git", "ls-remote", "origin"))
+
+    def test_numeric_rebuild_of_plain_version(self):
+        self.upstream("1.9.1")
+        self.command("./release.sh")
+        pins = (self.repo / "config.sh").read_text()
+        self.assertIn("v1.9.1-2", self.command("./release.sh", "--rebuild=2", "--dry-run"))
+        self.command("./release.sh", "--rebuild=2")
+        self.command("./release.sh", "--rebuild=10")
+        self.command("git", "tag", "-d", "v1.9.1-10")
+        self.command("./release.sh", "--rebuild=3", fail=True)
+        self.upstream("1.9.1-2")
+        self.command("./release.sh", fail=True)
+        self.assertEqual(pins, (self.repo / "config.sh").read_text())
 
     def test_current_and_duplicate(self):
         self.command("./release.sh", "--current")

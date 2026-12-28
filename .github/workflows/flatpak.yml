@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      source_version:
+        description: Upstream archive version pinned by config.sh
+        value: ${{ jobs.checks.outputs.source_version }}
 
 permissions:
   contents: read
@@ -19,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       build: ${{ steps.changes.outputs.build }}
+      source_version: ${{ steps.validate.outputs.source_version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -26,6 +31,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Check tracked files, metadata templates and launchers
+        id: validate
         run: |
           python3 tests/check-build-paths.py --source .
           python3 tests/test-privacy.py
@@ -33,8 +39,12 @@ jobs:
           python3 tests/test-release.py
           if [[ $GITHUB_REF_TYPE == tag ]]; then
             source config.sh
-            [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?(-flatpak\.[1-9][0-9]*)?$ ]]
-            [[ ${GITHUB_REF_NAME%-flatpak.*} == "v$version" ]]
+            [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
+            if [[ $GITHUB_REF_NAME != "v$version" ]]; then
+              [[ ${GITHUB_REF_NAME%-*} == "v$upstream_version" ]]
+              ./release.sh --rebuild="${GITHUB_REF_NAME##*-}" --dry-run
+            fi
+            echo "source_version=$version" >> "$GITHUB_OUTPUT"
           fi
           bash tests/test-config.sh
           bash tests/test-menu-launch.sh

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 current=false
-suffix=
+revision=
 dry_run=false
 for arg in "$@"; do
     case "$arg" in
@@ -11,8 +11,7 @@ for arg in "$@"; do
         --rebuild=*)
             revision=${arg#*=}
             [[ $revision =~ ^[1-9][0-9]*$ ]] || { echo "Expected a positive rebuild number" >&2; exit 2; }
-            current=true
-            suffix=-flatpak.$revision ;;
+            current=true ;;
         --dry-run) dry_run=true ;;
         *) echo "Usage: ./release.sh [--current | --rebuild=N] [--dry-run]" >&2; exit 2 ;;
     esac
@@ -29,7 +28,12 @@ else
         exit 0
     fi
 fi
-tag=v$version$suffix
+tag=v$version
+if [[ -n $revision ]]; then
+    tag=v${version%-*}-$revision
+    [[ $tag != "v$version" ]] && printf '%s\n' "v$version" "$tag" | sort -VC ||
+        die "Rebuild number must exceed the upstream revision."
+fi
 echo "Release target: $tag"
 if $dry_run; then
     echo "Dry run only. No files or refs changed."
@@ -38,11 +42,18 @@ fi
 [[ $(git branch --show-current) == main ]] || die "Switch to main first."
 status=$(git status --porcelain)
 [[ -z $status ]] || die "Commit or stash pending changes first."
-refs=$(git ls-remote --refs origin refs/heads/main "refs/tags/$tag")
+pattern="v${version%-*}-*"
+refs=$(git ls-remote --refs origin refs/heads/main "refs/tags/$tag" "refs/tags/$pattern")
 [[ $(git rev-parse HEAD) == "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" ]] ||
     die "Local main must match origin/main."
-if git show-ref --verify --quiet "refs/tags/$tag" || grep -q 'refs/tags/' <<<"$refs"; then
+if git show-ref --verify --quiet "refs/tags/$tag" || grep -Fxq "refs/tags/$tag" <<<"$(cut -f2 <<<"$refs")"; then
     die "$tag already exists. Check its Release workflow."
+fi
+if [[ -n $revision ]]; then
+    # Rebuilds share the numeric tag namespace with upstream releases.
+    latest=$({ git tag --list "$pattern"; cut -f2 <<<"$refs"; } |
+        sed -nE 's|^(refs/tags/)?(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)$|\2|p' | sort -V | tail -1)
+    printf '%s\n' "$latest" "$tag" | sort -VC || die "Use a newer revision than $latest."
 fi
 
 if ! $current; then

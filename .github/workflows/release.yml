@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?(-flatpak\.[1-9][0-9]*)?$ ]]
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
           gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
           cd assets
           sha256sum --check SHA256SUMS
@@ -32,12 +32,14 @@ jobs:
 
       - name: Publish the tagged commit
         env:
+          SOURCE_VERSION: ${{ needs.build.outputs.source_version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag=$GITHUB_REF_NAME
           package=${tag#v}
-          version=${package%-flatpak.*}
+          version=$SOURCE_VERSION
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
           options=()
           # Rebuilds of older upstream releases must not displace Latest.
           if [[ $package != "$version" ]]; then options+=(--latest=false); fi
