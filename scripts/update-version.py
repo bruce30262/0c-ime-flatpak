@@ -40,6 +40,8 @@ if release["tag_name"] != f"v{version}":
     raise SystemExit("Unexpected release tag")
 
 pins = {"version": version}
+if "version=" + version not in text.splitlines():
+    pins["pkgrel"] = "1"
 for key, prefix in (("source_sha256", "0c-ime"), ("models_sha256", "0c-ime-models")):
     filename = f"{prefix}-{version}.tar.xz"
     matches = [a.get("digest") for a in release["assets"] if a["name"] == filename]

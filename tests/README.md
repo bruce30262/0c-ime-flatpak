@@ -30,7 +30,13 @@ bash tests/test-bundle.sh
 
 ## 更新測試
 
-`python3 tests/test-release.py` 在暫存 Git 倉庫測試發版，不會推送到 GitHub。若上游版本是 `0.9.9` 或 `0.9.9-1`，可用 `./release.sh --rebuild=2 --dry-run` 預覽 `v0.9.9-2`。拿掉 `--dry-run` 後會檢查既有標籤並推送重打包版本，不改動 `config.sh` 的上游版本與雜湊，也不會取代 Latest。上游與重打包共用數字版號，請選比既有修訂更高的數字。
+嚴格區分上游版本與 Flatpak 打包修訂號。例如上游 `0.9.11-1` 首次打包為 `v0.9.11-1-1`。既有 `v0.9.10` 視為首次打包，保留原標籤。
+
+- `./release.sh` 偵測上游新版，更新雜湊並將 `pkgrel` 重設為 1。
+- `./release.sh --rebuild` 將目前的 `pkgrel` 加 1，保留上游版本與雜湊。重打包不會取代 GitHub Latest。
+- `./release.sh --current` 僅用於發佈已手動備妥且尚未發佈的版本。
+
+以上指令會推送至 GitHub。加上 `--dry-run` 可只預覽版號。`python3 tests/test-release.py` 以暫存 Git 倉庫離線驗證發版流程。若只想測試建置，可手動執行 0C Flatpak workflow 並下載產物。
 
 預設用相同內容建立另一個 commit 作為升級前的基準。若已有可信任的舊包，可改用以下命令。測試會要求兩個 commit 不同，先安裝舊包，在暫存目錄寫入自訂輸入習慣和詞彙，再安裝 out/ 中的新包。
 

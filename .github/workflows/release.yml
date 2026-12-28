@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?-[1-9][0-9]*$ ]]
           gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
           cd assets
           sha256sum --check SHA256SUMS
@@ -40,9 +40,10 @@ jobs:
           package=${tag#v}
           version=$SOURCE_VERSION
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
+          [[ ${package%-*} == "$version" ]]
           options=()
           # Rebuilds of older upstream releases must not displace Latest.
-          if [[ $package != "$version" ]]; then options+=(--latest=false); fi
+          if [[ ${package##*-} != 1 ]]; then options+=(--latest=false); fi
           [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
           cd assets
           gh release create "$tag" --verify-tag "${options[@]}" \

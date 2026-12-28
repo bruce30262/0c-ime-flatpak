@@ -43,6 +43,8 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 ## 更新
 
+自 `v0.9.10` 之後，新版套件採用 `<上游版本>-<打包修訂號>`。例如 `v0.9.11-2` 是上游 `0.9.11` 的第 2 次打包。舊版保留原名。
+
 目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版。依照[下載與安裝](#下載與安裝)第 4 步確認 `org.fcitx.Fcitx5.Addon.ZeroC` 和 Fcitx5 的範圍一致，再用第 5 步的對應指令更新。
 
 **安裝完成後，請先完成組字，再從 Fcitx5 右鍵選單選「重啟」。** 重新啟動時，0C 會檢查背景引擎，必要時切換到新版。可在「靈犀注音設定」的「總覽」確認「目前執行的輸入引擎」版本。
@@ -123,6 +125,6 @@ flatpak run --runtime="<runtime>" --command=/app/addons/ZeroC/libexec/0c/setting
 
 原始碼、字典和模型來自 [0C 上游 Releases](https://github.com/0c-biggo/0c-ime/releases)。0C 程式和本專案的打包腳本採 AGPL-3.0-only，圖示採 CC BY-SA 4.0，模型採 MIT，其他元件依各自授權。套件內的 `share/licenses/0c-ime/` 包含授權條款、來源清單與修改補丁。
 
-同一版 [Release](https://github.com/bruce30262/0c-ime-flatpak/releases) 的 **Assets** 提供對應的上游原始碼（`0c-ime-<版本>.tar.xz`）、模型（`0c-ime-models-<版本>.tar.xz`）及打包原始碼（`0c-ime-flatpak-<版本>.tar.gz`）。下載這三個檔案與 `SOURCES.sha256` 後，可在下載目錄執行 `sha256sum -c SOURCES.sha256` 驗證。建置步驟見[測試說明](tests/README.md)。
+同一版 [Release](https://github.com/bruce30262/0c-ime-flatpak/releases) 的 **Assets** 提供對應的上游原始碼（`0c-ime-<上游版本>.tar.xz`）、模型（`0c-ime-models-<上游版本>.tar.xz`）及打包原始碼（`0c-ime-flatpak-<套件版本>.tar.gz`）。下載這三個檔案與 `SOURCES.sha256` 後，可在下載目錄執行 `sha256sum -c SOURCES.sha256` 驗證。建置步驟見[測試說明](tests/README.md)。
 
 在上游原始碼目錄執行 `go mod vendor` 可依 `go.mod` 和 `go.sum` 取得 Go 相依套件的原始碼。在 `platforms/settings/` 執行 `cargo vendor --locked` 可依 `Cargo.lock` 取得 Rust 相依套件的原始碼。套件內的 `share/licenses/0c-settings/NOTICES.txt` 也列出各 Rust 套件的原始碼下載網址。

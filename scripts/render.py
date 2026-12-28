@@ -7,7 +7,7 @@ import re
 import sys
 
 root = Path(sys.argv[1])
-keys = "id app branch prefix runtime_dir gnome_platform_ref gnome arch version".split()
+keys = "id app branch prefix runtime_dir gnome_platform_ref gnome arch package_version".split()
 args = ["bash", "-eu", "-c",
         'source "$1"; shift; for key in "$@"; do printf "%s\\0" "${!key}"; done',
         "render", str(root/"config.sh"), *keys]

@@ -32,7 +32,7 @@ class ReleaseTests(unittest.TestCase):
         (self.repo / "scripts").mkdir()
         for name in ("release.sh", "scripts/update-version.py"):
             shutil.copy(ROOT / name, self.repo / name)
-        (self.repo / "config.sh").write_text("version=1.9.0-1\nsource_sha256=a\nmodels_sha256=b\n")
+        (self.repo / "config.sh").write_text("version=1.9.0-1\npkgrel=1\nsource_sha256=a\nmodels_sha256=b\n")
         self.command("git", "add", ".")
         self.command("git", "commit", "-m", "Initial")
         self.command("git", "push", "origin", "main")
@@ -59,7 +59,7 @@ class ReleaseTests(unittest.TestCase):
         head = self.command("git", "rev-parse", "HEAD")
         refs = self.command("git", "ls-remote", "origin")
         self.assertIn(head + "\trefs/heads/main", refs)
-        self.assertIn(head + "\trefs/tags/v1.10.0-1", refs)
+        self.assertIn(head + "\trefs/tags/v1.10.0-1-1", refs)
         self.assertIn("version=1.10.0-1", (self.repo / "config.sh").read_text())
         self.command("./release.sh")
         self.upstream("1.9.0-2")
@@ -68,16 +68,16 @@ class ReleaseTests(unittest.TestCase):
 
     def test_plain_version_then_revision(self):
         self.upstream("1.9.1")
-        self.assertIn("v1.9.1", self.command("./release.sh", "--dry-run"))
+        self.assertIn("v1.9.1-1", self.command("./release.sh", "--dry-run"))
         self.command("./release.sh")
         refs = self.command("git", "ls-remote", "origin")
-        self.assertIn("refs/tags/v1.9.1", refs)
+        self.assertIn("refs/tags/v1.9.1-1", refs.split())
         self.command("./release.sh")
         self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
         self.upstream("1.9.1-1")
         self.command("./release.sh")
         revised = self.command("git", "ls-remote", "origin")
-        self.assertIn("refs/tags/v1.9.1-1", revised)
+        self.assertIn("refs/tags/v1.9.1-1-1", revised)
         self.upstream("1.9.1")
         self.command("./release.sh")
         self.assertEqual(revised, self.command("git", "ls-remote", "origin"))
@@ -96,40 +96,55 @@ class ReleaseTests(unittest.TestCase):
             self.command("./release.sh", fail=True)
         self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
 
-    def test_rebuild_keeps_upstream_pins_and_original_tag(self):
-        self.command("./release.sh", "--current")
-        original = self.command("git", "rev-parse", "v1.9.0-1")
-        pins = (self.repo / "config.sh").read_text()
-        self.command("git", "commit", "--allow-empty", "-m", "Packaging update")
-        self.command("git", "push", "origin", "main")
-        self.command("./release.sh", "--rebuild=2")
-        self.assertEqual(original, self.command("git", "rev-parse", "v1.9.0-1"))
-        self.assertEqual(self.command("git", "rev-parse", "HEAD"),
-                         self.command("git", "rev-parse", "v1.9.0-2"))
-        self.assertEqual(pins, (self.repo / "config.sh").read_text())
-        for revision in ("1", "2", "", "0", "-1", "01", "a"):
-            self.command("./release.sh", "--rebuild=" + revision, fail=True)
+    def test_rebuild_and_upstream_revision_do_not_collide(self):
         self.upstream("1.9.1")
         self.command("./release.sh")
-        self.assertIn("refs/tags/v1.9.1", self.command("git", "ls-remote", "origin"))
-
-    def test_numeric_rebuild_of_plain_version(self):
-        self.upstream("1.9.1")
+        original = self.command("git", "rev-parse", "v1.9.1-1")
+        config = self.repo / "config.sh"
+        pins = config.read_text()
+        refs = self.command("git", "ls-remote", "origin")
+        self.assertIn("v1.9.1-2", self.command("./release.sh", "--rebuild", "--dry-run"))
+        self.assertEqual(pins, config.read_text())
+        self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
+        self.command("./release.sh", "--rebuild")
+        self.assertEqual(original, self.command("git", "rev-parse", "v1.9.1-1"))
+        self.assertEqual(pins.replace("pkgrel=1", "pkgrel=2"), config.read_text())
+        self.command("python3", "scripts/update-version.py", "1.9.1")
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+        self.command("./release.sh", "--rebuild")
+        self.upstream("1.9.1-1")
         self.command("./release.sh")
-        pins = (self.repo / "config.sh").read_text()
-        self.assertIn("v1.9.1-2", self.command("./release.sh", "--rebuild=2", "--dry-run"))
-        self.command("./release.sh", "--rebuild=2")
-        self.command("./release.sh", "--rebuild=10")
-        self.command("git", "tag", "-d", "v1.9.1-10")
-        self.command("./release.sh", "--rebuild=3", fail=True)
+        self.assertIn("pkgrel=1", config.read_text())
+        self.command("./release.sh", "--rebuild")
         self.upstream("1.9.1-2")
-        self.command("./release.sh", fail=True)
-        self.assertEqual(pins, (self.repo / "config.sh").read_text())
+        self.command("./release.sh")
+        refs = self.command("git", "ls-remote", "origin").split()
+        for suffix in ("1", "2", "3", "1-1", "1-2", "2-1"):
+            self.assertIn("refs/tags/v1.9.1-" + suffix, refs)
+
+    def test_existing_plain_release_counts_as_first_build(self):
+        self.upstream("1.9.1")
+        self.command("python3", "scripts/update-version.py", "1.9.1")
+        self.command("git", "commit", "-am", "Legacy release")
+        self.command("git", "push", "origin", "main", "HEAD:refs/tags/v1.9.1")
+        self.command("./release.sh", "--current", fail=True)
+        self.command("./release.sh", "--rebuild")
+        refs = self.command("git", "ls-remote", "origin").split()
+        self.assertIn("refs/tags/v1.9.1", refs)
+        self.assertNotIn("refs/tags/v1.9.1-1", refs)
+        self.assertIn("refs/tags/v1.9.1-2", refs)
+
+    def test_remote_higher_revision(self):
+        self.command("git", "push", "origin", "HEAD:refs/tags/v1.9.0-1-10")
+        self.command("./release.sh", "--rebuild", fail=True)
+        self.assertFalse(self.command("git", "status", "--porcelain"))
 
     def test_current_and_duplicate(self):
         self.command("./release.sh", "--current")
-        self.assertIn("refs/tags/v1.9.0-1", self.command("git", "ls-remote", "origin"))
+        self.assertIn("refs/tags/v1.9.0-1-1", self.command("git", "ls-remote", "origin").split())
         self.command("./release.sh", "--current", fail=True)
+        self.command("./release.sh", "--rebuild=2", fail=True)
+        self.command("./release.sh", "--current", "--rebuild", fail=True)
 
     def test_missing_digest_and_dirty_tree(self):
         self.upstream("1.9.0-2", missing=True)

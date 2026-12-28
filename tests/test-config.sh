@@ -28,7 +28,8 @@ for key in "$app" "$prefix" "$runtime_dir"; do grep -Fq "$key" "$tmp/flatpak/0c-
 grep -Fq "$prefix" "$tmp/flatpak/settings-launch"
 grep -Fq "$gnome_platform_ref" "$tmp/flatpak/settings-spawn"
 grep -Fq "$app" "$tmp/flatpak/settings-spawn"
-grep -Fq "$version" "$tmp/flatpak/$id.metainfo.xml"
+grep -Fq "version=\"1.2.3-4-$pkgrel\"" "$tmp/flatpak/$id.metainfo.xml"
+[[ $bundle == "fcitx5-0c-ime_1.2.3-4-${pkgrel}_$arch.flatpak" ]]
 if printf '[Extension %s.Addon]\ndirectory=changed\nsubdirectories=true\n' "$app" |
     python3 scripts/check-host.py "$app" "$branch" "$addon_dir" 2>"$tmp/error"; then
     exit 1
