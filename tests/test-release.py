@@ -127,6 +127,7 @@ class ReleaseTests(unittest.TestCase):
         self.command("python3", "scripts/update-version.py", "1.9.1")
         self.command("git", "commit", "-am", "Legacy release")
         self.command("git", "push", "origin", "main", "HEAD:refs/tags/v1.9.1")
+        self.command("./release.sh", "--current", "--dry-run", fail=True)
         self.command("./release.sh", "--current", fail=True)
         self.command("./release.sh", "--rebuild")
         refs = self.command("git", "ls-remote", "origin").split()
@@ -136,12 +137,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_remote_higher_revision(self):
         self.command("git", "push", "origin", "HEAD:refs/tags/v1.9.0-1-10")
+        self.command("./release.sh", "--rebuild", "--dry-run", fail=True)
         self.command("./release.sh", "--rebuild", fail=True)
         self.assertFalse(self.command("git", "status", "--porcelain"))
 
     def test_current_and_duplicate(self):
         self.command("./release.sh", "--current")
         self.assertIn("refs/tags/v1.9.0-1-1", self.command("git", "ls-remote", "origin").split())
+        self.command("./release.sh", "--current", "--dry-run", fail=True)
         self.command("./release.sh", "--current", fail=True)
         self.command("./release.sh", "--rebuild=2", fail=True)
         self.command("./release.sh", "--current", "--rebuild", fail=True)
