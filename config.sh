@@ -18,9 +18,9 @@ gnome_platform_ref=$gnome_platform/$arch/$gnome
 rust_ref=org.freedesktop.Sdk.Extension.rust-stable/$arch/26.08
 
 # Refresh the upstream pins with python3 scripts/update-version.py <version>
-version=0.9.9
-source_sha256=bae75fd576a0f5412fdbeb3c1c0fd2cec7c3e0bb788055cc7c1062223072fd5d
-models_sha256=7ea79fd526cd77d2b68a818144629f230143a7f18c422a0768991f8c317bc510
+version=0.9.10
+source_sha256=95abbad244d7c5171875bc7072357538247d92e32ef4da1319122fa7556b0c98
+models_sha256=9824fb6f5ae7ef42b77328405f4406c0c913d6b83d38a86d8e3f4b705e171a68
 go_version=1.26.12
 go_sha256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
 upstream_version=${version%-*}
