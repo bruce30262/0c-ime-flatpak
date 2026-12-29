@@ -135,10 +135,12 @@ jobs:
           [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
           current=$(gh api "repos/$GH_REPO/contents/config.sh?ref=main" --jq .sha)
           [[ $(gh api "repos/$GH_REPO/contents/config.sh?ref=$GITHUB_SHA" --jq .sha) == "$current" ]]
+          # Keep usage instructions current and license information tied to the published tag.
+          guide="$GITHUB_SERVER_URL/$GH_REPO/blob/main/README.md"
           cd assets
           gh release create "$tag" --verify-tag --latest \
             --title "0C IME Flatpak $tag" \
-            --notes "首次安裝可下載 .flatpak。從 0.9.10 或更早版本升級，請先依照[舊版遷移說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#舊版遷移) 切換至簽章來源。請參閱 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。更新後請重啟 Fcitx5。若桌面不提供重啟，請參閱[更新說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#更新)。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/v$version)。" \
+            --notes "首次安裝可下載 .flatpak。從 0.9.10 或更早版本升級，請先依照[舊版遷移說明]($guide#舊版遷移) 切換至簽章來源。請參閱 [安裝說明]($guide#下載與安裝) 安裝或更新。更新後請重啟 Fcitx5。若桌面不提供重啟，請參閱[更新說明]($guide#更新)。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/v$version)。" \
             "fcitx5-0c-ime_${package}_x86_64.flatpak" SHA256SUMS \
             "0c-ime-$version.tar.xz" "0c-ime-models-$version.tar.xz" \
             "0c-ime-flatpak-$package.tar.gz" SOURCES.sha256
