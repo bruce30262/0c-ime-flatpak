@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: flatpak-signing
+    env:
+      TESTED_COMMIT: ${{ needs.build.outputs.tested_commit }}
     outputs:
       pages_name: ${{ steps.artifacts.outputs.pages_name }}
     permissions:
@@ -31,8 +33,9 @@ jobs:
           sparse-checkout: |
             scripts
             repository
+            tests
 
-      - name: Verify the tag and tested bundle before accessing the signing key
+      - name: Verify the tag and tested OSTree commit before accessing the signing key
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -41,12 +44,18 @@ jobs:
           [[ $(gh api "repos/$GH_REPO/contents/config.sh?ref=main" --jq .sha) == "$(git hash-object config.sh)" ]]
           source config.sh
           [[ $GITHUB_REF_NAME == "v$package_version" ]]
+          [[ $TESTED_COMMIT =~ ^[0-9a-f]{64}$ ]]
+          gh run download "$GITHUB_RUN_ID" --name "tested-objects-$TESTED_COMMIT" --dir objects &
+          download=$!
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
-          gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
-          (cd assets && sha256sum --check SHA256SUMS && sha256sum --check SOURCES.sha256)
+          wait "$download"
+          # Rebuild the repository with a clean config and only the ref tested by CI.
           ostree init --repo=input --mode=archive
-          flatpak build-import-bundle input "assets/$bundle"
+          rmdir input/objects
+          mv objects input/objects
+          ostree --repo=input refs --create="runtime/$id/$arch/$branch" "$TESTED_COMMIT"
+          ostree --repo=input fsck
           key=$(gpg --batch --show-keys --with-colons repository/signing-key.asc |
             awk -F: '$1=="pub"{pub=1} $1=="fpr" && pub{print $10;pub=0}')
           [[ $key =~ ^[0-9A-F]{40}$ ]]
@@ -63,6 +72,7 @@ jobs:
         run: |
           url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
           scripts/build-repository.sh input site "$url"
+          echo "REPO_BASE_URL=$url" >> "$GITHUB_ENV"
 
       - name: Discard the temporary signing keyring
         if: always()
@@ -72,13 +82,14 @@ jobs:
             rm -r -- "$GNUPGHOME"
           fi
 
-      - name: Separate Release assets from the public repository
+      - name: Install and verify the signed bundle before publishing
         id: artifacts
         run: |
           source config.sh
-          mv "site/$bundle" site/SHA256SUMS assets/
-          (cd assets && sha256sum --check SHA256SUMS && sha256sum --check SOURCES.sha256)
           unset GNUPGHOME
+          mkdir assets
+          mv "site/$bundle" site/SHA256SUMS assets/
+          bash tests/test-signed-bundle.sh assets "$TESTED_COMMIT" "$REPO_BASE_URL" repository/signing-key.asc
           gpg --batch --dearmor < repository/signing-key.asc > expected.gpg
           gpg --batch --dearmor < site/signing-key.asc > actual.gpg
           test -s expected.gpg
@@ -88,7 +99,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: signed-release
+          name: signed-release-${{ env.TESTED_COMMIT }}
           overwrite: true
           path: assets/
           if-no-files-found: error
@@ -110,16 +121,20 @@ jobs:
       contents: write
     steps:
       # Do not check out or execute repository code with the publishing token.
-      - name: Download and verify the signed assets
+      - name: Download and verify the signed bundle and original sources
         env:
+          TESTED_COMMIT: ${{ needs.build.outputs.tested_commit }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?-r[1-9][0-9]*$ ]]
-          gh run download "$GITHUB_RUN_ID" --name signed-release --dir assets
-          cd assets
-          sha256sum --check SHA256SUMS
-          sha256sum --check SOURCES.sha256
+          [[ $TESTED_COMMIT =~ ^[0-9a-f]{64}$ ]]
+          gh run download "$GITHUB_RUN_ID" --name "release-sources-$TESTED_COMMIT" --dir sources &
+          download=$!
+          gh run download "$GITHUB_RUN_ID" --name "signed-release-$TESTED_COMMIT" --dir assets
+          wait "$download"
+          (cd assets && sha256sum --check SHA256SUMS)
+          (cd sources && sha256sum --check SOURCES.sha256)
 
       - name: Publish the tagged commit
         env:
@@ -136,13 +151,13 @@ jobs:
           current=$(gh api "repos/$GH_REPO/contents/config.sh?ref=main" --jq .sha)
           [[ $(gh api "repos/$GH_REPO/contents/config.sh?ref=$GITHUB_SHA" --jq .sha) == "$current" ]]
           cd assets
-          test -s RELEASE_NOTES.md
+          test -s ../sources/RELEASE_NOTES.md
           gh release create "$tag" --verify-tag --latest \
             --title "0C IME Flatpak $tag" \
-            --notes-file RELEASE_NOTES.md \
+            --notes-file ../sources/RELEASE_NOTES.md \
             "fcitx5-0c-ime_${package}_x86_64.flatpak" SHA256SUMS \
-            "0c-ime-$version.tar.xz" "0c-ime-models-$version.tar.xz" \
-            "0c-ime-flatpak-$package.tar.gz" SOURCES.sha256
+            "../sources/0c-ime-$version.tar.xz" "../sources/0c-ime-models-$version.tar.xz" \
+            "../sources/0c-ime-flatpak-$package.tar.gz" ../sources/SOURCES.sha256
 
   deploy:
     needs: [publish, sign]

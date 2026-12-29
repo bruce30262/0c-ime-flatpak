@@ -9,6 +9,9 @@ on:
       source_version:
         description: Upstream archive version pinned by config.sh
         value: ${{ jobs.checks.outputs.source_version }}
+      tested_commit:
+        description: OSTree commit installed and tested for signing
+        value: ${{ jobs.build.outputs.tested_commit }}
 
 permissions:
   contents: read
@@ -37,7 +40,7 @@ jobs:
           python3 tests/test-privacy.py
           python3 tests/test-handover.py
           python3 tests/test-release.py
-          if [[ $GITHUB_REF_TYPE == tag ]]; then
+          if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_TYPE == tag ]]; then
             source config.sh
             [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
             [[ $pkgrel =~ ^[1-9][0-9]*$ ]]
@@ -70,7 +73,10 @@ jobs:
     if: needs.checks.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      tested_commit: ${{ steps.test.outputs.tested_commit }}
     env:
+      BUILD_MODE: ${{ github.event_name == 'push' && github.ref_type == 'tag' && '--repo-only' || '' }}
       JOBS: '4'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -99,32 +105,55 @@ jobs:
           flatpak list --user --columns=ref,active
 
       - name: Build and check the extension
-        run: ./scripts/build-flatpak.sh
+        run: ./scripts/build-flatpak.sh ${BUILD_MODE:+"$BUILD_MODE"}
 
       - name: Test native compatibility and sandbox paths
         run: bash tests/test-compat.sh
 
       - name: Install and test offline typing with both selection modes
+        id: test
         env:
           GTK_PYTHON: /usr/bin/python3
-        run: bash tests/test-bundle.sh
+        run: bash tests/test-bundle.sh ${BUILD_MODE:+"$BUILD_MODE"}
 
       - name: Include verified upstream archives and packaging sources for releases
-        if: github.ref_type == 'tag'
+        if: env.BUILD_MODE == '--repo-only'
         run: |
           source config.sh
           package=${GITHUB_REF_NAME#v}
+          mkdir out/sources
           python3 scripts/release-notes.py "$GITHUB_REF_NAME" \
-            --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > out/RELEASE_NOTES.md
-          git archive --prefix="0c-ime-flatpak-$package/" -o "out/0c-ime-flatpak-$package.tar.gz" HEAD
-          cp ".cache/0c-ime-$version.tar.xz" ".cache/0c-ime-models-$version.tar.xz" out/
-          cd out
+            --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > out/sources/RELEASE_NOTES.md
+          git archive --prefix="0c-ime-flatpak-$package/" -o "out/sources/0c-ime-flatpak-$package.tar.gz" HEAD
+          cp ".cache/0c-ime-$version.tar.xz" ".cache/0c-ime-models-$version.tar.xz" out/sources/
+          cd out/sources
           echo "$source_sha256  0c-ime-$version.tar.xz" | sha256sum --check
           echo "$models_sha256  0c-ime-models-$version.tar.xz" | sha256sum --check
-          sha256sum --check SHA256SUMS
           sha256sum *.tar.gz *.tar.xz > SOURCES.sha256
 
+      # Send only OSTree objects to the signing runner, never the build repo's config.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.BUILD_MODE == '--repo-only'
+        with:
+          name: tested-objects-${{ steps.test.outputs.tested_commit }}
+          path: out/unsigned/objects/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.BUILD_MODE == '--repo-only'
+        with:
+          name: release-sources-${{ steps.test.outputs.tested_commit }}
+          path: out/sources/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.BUILD_MODE != '--repo-only'
         with:
           name: fcitx5-0c-ime-x86_64
           overwrite: true
@@ -134,7 +163,3 @@ jobs:
           path: |
             out/*.flatpak
             out/SHA256SUMS
-            out/*.tar.gz
-            out/*.tar.xz
-            out/SOURCES.sha256
-            out/RELEASE_NOTES.md

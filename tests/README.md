@@ -22,11 +22,14 @@ bash tests/test-compat.sh
 bash tests/test-bundle.sh
 ```
 
+若要測試發版用的 OSTree 流程，在上面的 `build-flatpak.sh` 和 `test-bundle.sh` 都加上 `--repo-only`。建置會保留 `out/unsigned/`，若已有同名目錄會停止。測試會從暫存副本安裝基準版，再用 `flatpak update` 更新到待簽署的 commit，同樣驗證詞庫、設定與輸入。一般手動建置和 PR 仍測試單檔。
+
 - 建置時先在 SDK 以原生模式編譯 Fcitx5 外掛供測試，再以 `-DZC_FLATPAK=1` 和生成的 `flatpak-config.h` 編譯擴充套件。兩者均直接使用上游 0.9.11 起提供的原始碼。
 - `test-config.sh` 和 `check-package.py` 核對 MetaInfo 的 UTC 日期與 AppStream 目錄的 Unix 時間戳，讓 Mint 更新管理員能讀取版本。
 - 相容性測試使用建置時核對過的上游原始碼，驗證未定義、關閉及啟用 Flatpak 旗標的路徑選擇。模擬沙盒檢查包含錯誤的應用 ID、缺少 runtime 目錄或啟動器、圖示清理。
 - 套件測試需要獨立的 FLATPAK_USER_DIR。若能看到已安裝的 ZeroC，會中止以免覆寫。測試結束時卸載測試用擴充。測試使用暫存設定、獨立 D-Bus、Xvfb 和關閉網路的 Flatpak，檢查實際載入的 lib0c.so、中文輸入、退格、選字、取消、混打、右 Shift、英文鍵盤及模型狀態。
 - `test-repo-update.sh` 測試簽章來源的安裝、遷移、更新與拒絕不受信任的更新。另以一般使用者在獨立的 D-Bus 工作階段執行 `flatpak-system-helper --session`，驗證 `--system` 安裝和更新，避免漏掉只有系統安裝服務才會遇到的錯誤。
+- `test-signed-bundle.sh` 在獨立安裝範圍離線安裝單檔，檢查校驗值、commit、更新網址和公鑰，再用指定公鑰驗簽。一般測試使用臨時金鑰和小型套件，發版時另驗證實際成品。
 - `test-runtime.sh` 讀取已安裝的 metadata，以臨時 Flatpak 來源、小型套件和隔離的 user 安裝驗證 GNOME Runtime 自動安裝、清理後保留，以及移除 0C 後的清理行為。若還有程式使用同一個 Runtime，測試會確認它保留到最後一個程式移除。此測試不會清理桌面使用者的套件。
 - `test-settings.py` 在 Xvfb 和無 Session Bus 的沙盒中直接開啟 GNOME 設定視窗，檢查主內容區有顯示，再經 KDE 入口確認 Zenity 權限提示可見。主內容區的像素對比只用來檢出空白視窗。正常選單路徑、文字內容和 Wayland 仍需桌面驗證。
 - `test-menu-launch.sh` 用模擬指令檢查 X11 與 Wayland 環境、設定頁參數、檔案缺失、user 和 system 安裝提示、主機通訊失敗以及其他啟動錯誤。範圍測試涵蓋兩種混裝方向、雙重安裝、查詢失敗和避免重複提醒，並確認提醒後仍會開啟原本指定的頁面。

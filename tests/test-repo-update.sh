@@ -113,6 +113,8 @@ echo legacy >"$tmp/ext/files/revision"
 flatpak build-export --runtime --files=files "$tmp/source" "$tmp/ext" "$branch"
 flatpak build-bundle --runtime "$tmp/source" "$tmp/legacy.flatpak" "$id" "$branch"
 publish first
+first_commit=$(ostree --repo="$tmp/first/repo" rev-parse "$ref")
+bash tests/test-signed-bundle.sh "$tmp/first" "$first_commit" "$url" "$tmp/first/signing-key.asc"
 bash tests/test-system-helper.sh "$tmp" "$url" first
 clients=(flatpakref remote bundle migrated)
 for name in "${clients[@]}"; do
