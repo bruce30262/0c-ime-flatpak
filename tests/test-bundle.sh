@@ -16,24 +16,31 @@ cleanup() {
     rm -r -- "$dir"
 }
 trap cleanup EXIT
+dir=$(realpath -- "$dir")
 flatpak --version
 if (( $# )); then
-    previous=$1
+    previous=(--bundle "$1")
 else
     # Flatpak 1.14 rejects reinstalling an identical bundle. Use a distinct
-    # baseline commit with the same payload when no older release is supplied.
-    previous=$dir/baseline.flatpak
+    # commit, installed from the local repo to avoid recompressing the payload.
     start=$SECONDS
+    ref=runtime/$id/$arch/$branch
     ostree init --repo="$dir/repo" --mode=archive-z2
     flatpak build-import-bundle "$dir/repo" "out/$bundle"
-    flatpak build-commit-from --src-ref="runtime/$id/$arch/$branch" --force --subject="Test baseline" --timestamp=2020-01-01 \
-        "$dir/repo" "runtime/$id/$arch/$branch"
-    flatpak build-bundle --runtime "$dir/repo" "$previous" "$id" "$branch"
+    target=$(ostree --repo="$dir/repo" rev-parse "$ref")
+    flatpak build-commit-from --src-ref="$ref" --force --subject="Test baseline" --timestamp=2020-01-01 \
+        "$dir/repo" "$ref"
+    baseline=$(ostree --repo="$dir/repo" rev-parse "$ref")
+    previous=("$dir/repo" "$id//$branch")
     echo "Prepared baseline in $((SECONDS - start)) seconds"
 fi
-flatpak install --user --noninteractive --bundle "$previous"
+flatpak install --user --noninteractive "${previous[@]}"
 installed=1
 old=$(flatpak info --user --show-commit "$id//$branch")
+if (( $# == 0 )) && [[ $old != "$baseline" ]]; then
+    echo "Expected baseline commit $baseline, got $old" >&2
+    exit 1
+fi
 mkdir -p "$dir/run$runtime_dir"
 cp tests/test-update.py "$dir/"
 check_update() {
@@ -46,6 +53,10 @@ check_update seed
 flatpak install --user --noninteractive --bundle "out/$bundle"
 new=$(flatpak info --user --show-commit "$id//$branch")
 if [[ $old == "$new" ]]; then echo 'Expected a different commit' >&2; exit 1; fi
+if (( $# == 0 )) && [[ $new != "$target" ]]; then
+    echo "Expected target commit $target, got $new" >&2
+    exit 1
+fi
 echo "Flatpak commit $old -> $new"
 # Check the actual bundle as well as the small system-helper fixtures.
 keys=$(ostree --repo="$FLATPAK_USER_DIR/repo" show --list-metadata-keys "$new")

@@ -44,7 +44,7 @@ bash tests/test-bundle.sh
 
 以上指令會推送至 GitHub，發布成功後一律設為 Latest。加上 `--dry-run` 會檢查工作目錄、遠端分支與標籤並預覽版號，不修改檔案或推送。`python3 tests/test-release.py` 以暫存 Git 倉庫離線驗證發版流程。若只想測試建置，可手動執行 0C Flatpak workflow 並下載產物。
 
-預設用相同內容建立另一個 commit 作為升級前的基準。若已有可信任的舊包，可改用以下命令。測試會要求兩個 commit 不同，先安裝舊包，在暫存目錄寫入自訂輸入習慣和詞彙，再安裝 out/ 中的新包。
+預設用相同內容建立另一個 commit，直接從暫存的 OSTree 套件庫安裝基準版，省去重新壓縮的時間。測試會寫入自訂輸入習慣和詞彙，再安裝 `out/` 中的新版 `.flatpak`，核對升級前後的 commit。若已有可信任的舊包，可改用以下命令測試兩個單檔套件之間的升級。
 
 ```bash
 bash tests/test-bundle.sh /path/to/previous.flatpak
