@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The last numeric component belongs to this package, even for upstream X.Y.Z-N.
+# A trailing -rN identifies the Flatpak revision, including for upstream X.Y.Z-N.
 set -euo pipefail
 cd "$(dirname "$0")"
 die() { echo "$*" >&2; exit 1; }
@@ -30,17 +30,16 @@ case "$mode" in
         pkgrel=$((pkgrel + 1))
         (( pkgrel > 1 )) || die "Invalid rebuild number" ;;
 esac
-tag=v$version-$pkgrel
+tag=v$version-r$pkgrel
 [[ $(git branch --show-current) == main ]] || die "Switch to main first."
 status=$(git status --porcelain)
 [[ -z $status ]] || die "Commit or stash pending changes first."
-pattern="v$version-*"
+pattern="v$version-r*"
 refs=$(git ls-remote --refs origin refs/heads/main "refs/tags/v$version" "refs/tags/$pattern")
 [[ $(git rev-parse HEAD) == "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" ]] ||
     die "Local main must match origin/main."
-# Plain pre-migration tags already represent revision 1. A suffixed
-# upstream version can also be another release's package tag.
-if [[ $pkgrel == 1 && $version != *-* ]] && grep -Fxq "refs/tags/v$version" <<<"$(cut -f2 <<<"$refs")"; then
+# Older tags matched the entire upstream version, including suffixes like -1.
+if [[ $pkgrel == 1 ]] && grep -Fxq "refs/tags/v$version" <<<"$(cut -f2 <<<"$refs")"; then
     die "v$version already represents revision 1. Use --rebuild."
 fi
 if git show-ref --verify --quiet "refs/tags/$tag" || grep -Fxq "refs/tags/$tag" <<<"$(cut -f2 <<<"$refs")"; then
@@ -49,7 +48,7 @@ fi
 # A higher revision can exist locally or remotely after a manual tag.
 latest=$({ git tag --list "$pattern"; cut -f2 <<<"$refs"; } |
     sed 's|^refs/tags/||' | while read -r ref; do
-        if [[ $ref == v"$version"-* && ${ref#"v$version-"} =~ ^[0-9]+$ ]]; then
+        if [[ $ref == v"$version"-r* && ${ref#"v$version-r"} =~ ^[1-9][0-9]*$ ]]; then
             echo "$ref"
         fi
     done | sort -V | tail -1)

@@ -43,7 +43,7 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 ## 更新
 
-自 `v0.9.10` 之後，新版套件採用 `<上游版本>-<打包修訂號>`。例如 `v0.9.11-2` 是上游 `0.9.11` 的第 2 次打包。舊版保留原名。
+自 `v0.9.10` 之後，Flatpak 版本在完整的上游版本後加上 `-rN`，表示第 N 次打包。例如 `0.9.11-r2` 是上游 `0.9.11` 的第 2 次打包，`0.9.11-1-r1` 則是上游 `0.9.11-1` 的首次打包。舊版保留原名。
 
 目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版。依照[下載與安裝](#下載與安裝)第 4 步確認 `org.fcitx.Fcitx5.Addon.ZeroC` 和 Fcitx5 的範圍一致，再用第 5 步的對應指令更新。
 
