@@ -51,6 +51,12 @@ printf '[Runtime]\nname=%s\n' "$gnome_platform" >"$tmp/runtime/metadata"
 flatpak build-export --runtime --files=files --gpg-sign="$FLATPAK_GPG_KEY" \
     "$tmp/deps" "$tmp/runtime" "$gnome"
 gpg --export "$FLATPAK_GPG_KEY" >"$tmp/pub.gpg"
+cat >"$tmp/web/project/deps.flatpakrepo" <<REPO
+[Flatpak Repo]
+Title=Test dependencies
+Url=file://$tmp/deps
+GPGKey=$(base64 -w0 "$tmp/pub.gpg")
+REPO
 cat >"$tmp/ext/metadata" <<EOF
 [Runtime]
 name=$id
@@ -73,6 +79,14 @@ publish() {
     bash scripts/build-repository.sh "$tmp/source" "$site" "$url"
     (cd "$site" && sha256sum -c SHA256SUMS && test -s "$bundle")
     gpg --batch --dearmor <"$site/signing-key.asc" | cmp - "$tmp/pub.gpg"
+    grep -Fq "flatpak install --system ${url}zeroc.flatpakref" "$site/index.html"
+    grep -Fq "flatpak install --user ${url}zeroc.flatpakref" "$site/index.html"
+    grep -Fxq "RuntimeRepo=$flathub_repo" "$site/zeroc.flatpakref"
+    grep -Fxq 'SuggestRemoteName=zeroc' "$site/zeroc.flatpakref"
+    sed -n 's/^GPGKey=//p' "$site/zeroc.flatpakref" | base64 -d | cmp - "$tmp/pub.gpg"
+    # Allow Flatpak to resolve RuntimeRepo without contacting Flathub.
+    sed "s|^RuntimeRepo=.*|RuntimeRepo=${url}deps.flatpakrepo|" \
+        "$site/zeroc.flatpakref" >"$tmp/web/project/zeroc.flatpakref"
     for file in repo zeroc.flatpakrepo signing-key.asc; do
         ln -sfn "$site/$file" "$tmp/web/project/$file"
     done
@@ -95,23 +109,30 @@ check_install() {
 fixture legacy
 flatpak build-bundle --runtime "$tmp/source" "$tmp/legacy.flatpak" "$id" "$branch"
 publish first
-for name in fresh migrated; do
+clients=(flatpakref remote bundle migrated)
+for name in "${clients[@]}"; do
     client "$name"
     flatpak remote-add --user --gpg-import="$tmp/pub.gpg" deps "file://$tmp/deps"
-    if [[ $name == fresh ]]; then
-        flatpak install --user --noninteractive --bundle "$tmp/first/$bundle"
-    else
-        flatpak install --user --noninteractive --bundle "$tmp/legacy.flatpak"
-        flatpak remote-add --user zeroc "${url}zeroc.flatpakrepo"
-        flatpak install --user --noninteractive --reinstall zeroc "$ref"
-        [[ $(flatpak info --user --show-origin "$id") == zeroc ]]
-    fi
+    case "$name" in
+        flatpakref) flatpak install --user --noninteractive "${url}zeroc.flatpakref" ;;
+        bundle) flatpak install --user --noninteractive "$tmp/first/$bundle" ;;
+        remote|migrated)
+            opts=()
+            if [[ $name == migrated ]]; then
+                flatpak install --user --noninteractive --bundle "$tmp/legacy.flatpak"
+                opts=(--reinstall)
+            fi
+            flatpak remote-add --user zeroc "${url}zeroc.flatpakrepo"
+            flatpak install --user --noninteractive "${opts[@]}" zeroc "$id"
+            [[ $(flatpak info --user --show-origin "$id") == zeroc ]]
+            ;;
+    esac
     check_install first
     echo "PASS $name signed origin"
 done
 
 publish second
-for name in fresh migrated; do
+for name in "${clients[@]}"; do
     client "$name"
     updates=$(flatpak remote-ls --user --updates --columns=ref)
     grep -Fxq "$ref" <<<"$updates"
@@ -125,7 +146,7 @@ other=$(key 'Other publisher <other@example.invalid>')
 repo="$tmp/second/repo"
 flatpak build-commit-from --force --gpg-sign="$other" --src-ref="$ref" "$repo" "$ref"
 flatpak build-update-repo --gpg-sign="$FLATPAK_GPG_KEY" "$repo"
-for name in fresh migrated; do
+for name in "${clients[@]}"; do
     client "$name"
     before=$(flatpak info --user --show-commit "$id")
     if flatpak update --user --noninteractive "$ref" >"$tmp/result" 2>&1; then

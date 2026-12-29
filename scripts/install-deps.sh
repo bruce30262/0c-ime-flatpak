@@ -9,6 +9,6 @@ for ref in "$app//$branch" "$sdk_ref" "$gnome_ref" "$gnome_platform_ref" "$rust_
     if ! flatpak info "$ref" >/dev/null 2>&1; then missing+=("$ref"); fi
 done
 if (( ${#missing[@]} )); then
-    flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+    flatpak remote-add --user --if-not-exists flathub "$flathub_repo"
     flatpak install --user --noninteractive --no-related flathub "${missing[@]}"
 fi

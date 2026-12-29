@@ -1,6 +1,7 @@
 # Single source for build scripts, generated launchers, patches and tests.
 app=org.fcitx.Fcitx5
 branch=stable
+flathub_repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 extension=ZeroC
 id=$app.Addon.$extension
 addon_dir=addons
