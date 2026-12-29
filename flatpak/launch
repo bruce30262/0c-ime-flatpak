@@ -39,7 +39,8 @@ check_startup() {
     [ ! -d "$marker" ] && [ "$(readlink "/proc/$PPID/exe")" = /app/bin/fcitx5-bin ] &&
         mkdir "$marker" 2>/dev/null || return 0
     if [ -S "${XDG_RUNTIME_DIR:?}@runtime_dir@/0c/0c.sock" ]; then
-        ("$base/bin/0c-handover" --startup || rmdir "$marker") </dev/null >/dev/null &
+        # Fcitx captures both output streams as a single JSON response.
+        ("$base/bin/0c-handover" --startup || rmdir "$marker") </dev/null >/dev/null 2>&1 &
     fi
 }
 if [ "$tool" = 0c-update ] && [ "${1:-}" = status ] && [ "${2:-}" = --json ] &&

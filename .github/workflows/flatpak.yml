@@ -125,11 +125,12 @@ jobs:
           python3 scripts/release-notes.py "$GITHUB_REF_NAME" \
             --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > out/sources/RELEASE_NOTES.md
           git archive --prefix="0c-ime-flatpak-$package/" -o "out/sources/0c-ime-flatpak-$package.tar.gz" HEAD
+          python3 tests/check-build-paths.py "out/sources/0c-ime-flatpak-$package.tar.gz"
           cp ".cache/0c-ime-$version.tar.xz" ".cache/0c-ime-models-$version.tar.xz" out/sources/
           cd out/sources
           echo "$source_sha256  0c-ime-$version.tar.xz" | sha256sum --check
           echo "$models_sha256  0c-ime-models-$version.tar.xz" | sha256sum --check
-          sha256sum *.tar.gz *.tar.xz > SOURCES.sha256
+          sha256sum -- *.tar.gz *.tar.xz > SOURCES.sha256
 
       # Send only OSTree objects to the signing runner, never the build repo's config.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

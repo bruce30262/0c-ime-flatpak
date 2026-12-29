@@ -44,3 +44,20 @@ if printf '[Extension %s.Addon]\ndirectory=changed\nsubdirectories=true\n' "$app
 fi
 grep -q 'Unsupported' "$tmp/error"
 echo 'PASS template propagation and incompatible mount detection'
+
+# Fcitx reads stdout and stderr together. Simulate a failing background
+# handover and wait for it before returning the status, avoiding a timing race.
+cd "$tmp"
+mkdir -p bin libexec/0c "run$runtime_dir/0c"
+echo 'instance-id=123' > .flatpak-info
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "run$runtime_dir/0c/0c.sock"
+printf '%s\n' '#!/bin/sh' 'echo "$1" > attempted' 'echo busy >&2' 'exit 1' > bin/0c-handover
+printf '%s\n' '#!/bin/sh' 'echo "{}"' > libexec/0c/0c-update
+chmod +x bin/0c-handover libexec/0c/0c-update
+sed 's|^base=.*|base=$PWD|; s|/\.flatpak-info|.flatpak-info|; s|/tmp/0c-startup-|0c-startup-|;
+     s|/app/bin/fcitx5-bin|"$TEST_FCITX"|; /^exec /i wait' flatpak/launch > bin/0c-update
+TEST_FCITX=$(readlink "/proc/$$/exe") XDG_DATA_HOME="$tmp" XDG_RUNTIME_DIR="$tmp/run" \
+    sh bin/0c-update status --json > status 2>&1
+grep -Fxq -- --startup attempted
+printf '{}\n' | cmp - status
+echo 'PASS menu status JSON isolated from background handover errors'

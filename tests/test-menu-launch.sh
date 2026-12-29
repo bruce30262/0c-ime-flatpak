@@ -79,7 +79,6 @@ case "$*" in
         [[ $MODE == ok ]] ;;
     '--host flatpak --version') [[ $MODE != denied ]] ;;
     '--host flatpak info --show-commit runtime/'*) [[ $MODE == failed ]] ;;
-    '--host flatpak info --user --show-commit '*) [[ $MODE == user ]] ;;
     *) echo "Unexpected host command: $*" >&2; exit 2 ;;
 esac
 MOCK
@@ -146,18 +145,29 @@ expect_error() {
     grep -Fq -- "$2" "$tmp/error"
     grep -Fq -- "$2" "$tmp/dialog"
 }
-expect_error user "flatpak install --user flathub $gnome_platform_ref"
-expect_error system "flatpak install --system flathub $gnome_platform_ref"
 # A missing runtime should be repaired in the scope we recommended keeping.
-pair system user
-expect_error user "flatpak install --system flathub $gnome_platform_ref"
+for parent in system user; do
+    for plugin in system user; do
+        pair "$parent" "$plugin"
+        expect_error missing "flatpak install --$parent flathub $gnome_platform_ref"
+    done
+done
+expect_manual_scope() {
+    expect_error missing "$1"
+    if grep -q 'flatpak install' "$tmp/dialog"; then exit 1; fi
+}
 pair user system
-expect_error system "flatpak install --user flathub $gnome_platform_ref"
 printf '%s\tsystem\n' "$app/$arch/$branch" >>"$tmp/installed"
-expect_error user '雙重安裝'
-if grep -q 'flatpak install' "$tmp/dialog"; then exit 1; fi
+expect_manual_scope '雙重安裝'
+pair custom custom
+expect_manual_scope '--installation='
+pair system system
+touch "$tmp/list-fail"
+expect_manual_scope '無法確認安裝範圍'
+rm "$tmp/list-fail"
 : >"$tmp/installed"
-echo 'PASS consistent GNOME guidance for mixed scopes and no guessing with duplicates'
+expect_manual_scope '無法確認安裝範圍'
+echo 'PASS GNOME guidance for mixed scopes and no guessing for duplicate, named or unknown scopes'
 expect_error denied 'org.freedesktop.Flatpak'
 grep -Fq -- "flatpak run --runtime=$gnome_platform_ref --command=$inner $app//$branch" "$tmp/dialog"
 expect_error failed '未能正常執行'

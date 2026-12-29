@@ -86,7 +86,8 @@ def check_tree(root, source):
 def check_tar(target):
     with tarfile.open(target, "r:gz") as archive:
         for member in archive:
-            if member.uid or member.gid or member.uname or member.gname:
+            # git archive names UID/GID 0 as root. Other exporters leave the names empty.
+            if member.uid or member.gid or member.uname not in ("", "root") or member.gname not in ("", "root"):
                 raise SystemExit("Unexpected archive owner")
             name = PurePosixPath(member.name)
             check_name(name)

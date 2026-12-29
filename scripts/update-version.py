@@ -18,7 +18,8 @@ def version_key(value):
     match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9]+))?", value)
     if not match:
         parser.error("expected a version like 0.9.9 or 0.9.9-1")
-    return tuple(map(int, match.groups(default="0")))
+    # X.Y.Z precedes every numeric upstream revision, including X.Y.Z-0.
+    return tuple(map(int, match.groups(default="-1")))
 
 
 endpoint = "latest"

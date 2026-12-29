@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by the Flatpak build from the repository root with config.sh, tmp and src set.
-# Share one timestamp across AppStream and the upstream man pages.
+# Use the same timestamp for the catalog and package notices.
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 
 fetch() {
@@ -20,6 +20,7 @@ fetch "https://dl.google.com/go/go$go_version.linux-amd64.tar.gz" "$go_sha256"
 mv "$src/0c-ime-$version" "$src/upstream"
 (
     cd "$src/upstream"
+    export XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache"
     export PATH="$src/go/bin:$PATH" GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=-modcacherw GOMODCACHE="$tmp/gomod"
     cp go.sum "$tmp/go.sum"
     go mod vendor

@@ -81,14 +81,11 @@ if [[ $mode != current ]]; then
     git diff --check -- config.sh
     git commit --only -m "Prepare Flatpak $tag" -- config.sh
 fi
-if (( ${#notes[@]} )); then
-    # Use the annotation once when creating the GitHub Release.
-    git tag -a --cleanup=verbatim -m "0C IME Flatpak $tag" -m "$summary" "$tag" HEAD
-else
-    git tag "$tag" HEAD
-fi
-if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"; then
-    echo "Check origin and retry with git push --atomic origin HEAD:refs/heads/main refs/tags/$tag" >&2
+# Keep Markdown headings and terminate the body before any Git tag signature.
+git tag -a --cleanup=whitespace -m "0C IME Flatpak $tag" -m "$summary" "$tag" HEAD
+push=(git push --atomic --no-follow-tags origin HEAD:refs/heads/main "refs/tags/$tag")
+if ! "${push[@]}"; then
+    echo "Check origin and retry with ${push[*]}" >&2
     exit 1
 fi
 echo "Pushed $tag. Check the Release workflow for build and publication status."

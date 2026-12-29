@@ -16,7 +16,7 @@ if flatpak info "$id" >/dev/null 2>&1; then
     echo "An existing ZeroC extension is visible. Use a clean test environment." >&2
     exit 1
 fi
-if ! $repo_only; then (cd out && sha256sum -c SHA256SUMS); fi
+if ! $repo_only; then (cd out && sha256sum "$bundle" | cmp - SHA256SUMS); fi
 dir=$(mktemp -d)
 installed=
 cleanup() {

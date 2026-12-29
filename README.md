@@ -19,7 +19,7 @@ LC_ALL=C flatpak list --columns=application,branch,installation | grep -E '^org\
 > [!CAUTION]
 > **請將 0C 裝在與 Fcitx5 相同的範圍。** 若範圍不一致，執行 `flatpak uninstall --unused` 時，Flatpak 可能會將仍在使用的 0C 當成未使用的套件移除。詳見[安裝範圍不一致或雙重安裝](#安裝範圍不一致或雙重安裝)。
 
-查看 `org.fcitx.Fcitx5` 的 `stable` 那一列。以下以全系統安裝（`system`）為例，若最後一欄是 `user`，請將指令中的 `--system` 改為 `--user`。若兩處都有，請選桌面正在使用的那一份。
+查看 `org.fcitx.Fcitx5` 的 `stable` 那一列。以下以全系統安裝（`system`）為例。若最後一欄是 `user`，請將 `--system` 改為 `--user`。若是自訂安裝名稱，請改用 `--installation=<名稱>`。若有多份，請選桌面正在使用的那一份。
 
 **以下三種方式擇一即可，日後都能用 `flatpak update` 更新。**
 
@@ -32,6 +32,8 @@ flatpak install --system https://bruce30262.github.io/0c-ime-flatpak/zeroc.flatp
 若詢問是否保留 [GitHub Pages 更新來源](https://bruce30262.github.io/0c-ime-flatpak/) `zeroc`，建議選「是」。Flatpak 也可能提示加入 Flathub 以取得 Runtime。
 
 ### 方式二　手動加入 GitHub Pages 更新來源
+
+若 `zeroc` 已存在，請先[確認來源網址與公鑰](#舊版遷移)，再單獨執行第二行。
 
 ```sh
 flatpak remote-add --system zeroc https://bruce30262.github.io/0c-ime-flatpak/zeroc.flatpakrepo &&
@@ -147,6 +149,10 @@ flatpak run --runtime="<runtime>" --command=/app/addons/ZeroC/libexec/0c/setting
 ```
 
 </details>
+
+### 「讓 AI 幫你加詞」支援 stdio MCP 嗎？
+
+目前的 Flatpak 套件未包含 `0c-mcp`，因此無法直接使用設定頁中的 stdio MCP 範例。若你的 AI 工具支援 HTTP MCP 或 REST API，請改用其中一種方式。
 
 ### GTK 4 的隱私欄位會留下選字紀錄嗎？
 

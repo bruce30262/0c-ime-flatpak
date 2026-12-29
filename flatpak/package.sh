@@ -11,7 +11,9 @@ cd "$work/src"
 # This output is a compatibility test only and is never installed.
 make -C platforms/linux-fcitx5 BUILD="$work/native-check" CXXFLAGS="-O0 -g0" all
 test -s "$work/native-check/lib0c.so"
-args=(CPPFLAGS="${CPPFLAGS:-} -DZC_FLATPAK=1 -I$src/flatpak" PREFIX="$prefix" VERSION="$upstream_version" IBUS=0 SETTINGS=0 MODEL_DOWNLOAD=0)
+# Make expands CPPFLAGS as shell words, so keep the checkout path out of it.
+cp "$src/flatpak/flatpak-config.h" "$work/"
+args=(CPPFLAGS="${CPPFLAGS:-} -DZC_FLATPAK=1 -I$work" PREFIX="$prefix" VERSION="$upstream_version" IBUS=0 SETTINGS=0 MODEL_DOWNLOAD=0)
 make -j"${JOBS:-5}" "${args[@]}" build
 python3 scripts/prepare_neural.py --platform linux-amd64 --worker build/system/qsel/0c-neural --dictionary assets/data --models models --out build/neural
 make "${args[@]}" install

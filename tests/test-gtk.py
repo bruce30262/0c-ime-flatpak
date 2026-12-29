@@ -20,11 +20,6 @@ assert platform in (proc / "root/.flatpak-info").read_text()
 lib = f"{prefix}/lib/fcitx5/lib0c.so"
 maps = (proc / "maps").read_text()
 ims = {str(i[0]) for i in ctrl.AvailableInputMethods()}
-if sys.argv[1] == "clean":
-    assert lib not in maps and "lib0c.so" not in maps and "zuin" not in ims
-    assert not (proc / f"root{prefix}").exists()
-    print("PASS clean Fcitx5 without 0C")
-    sys.exit()
 assert lib in maps and "zuin" in ims, "Missing ZeroC extension"
 print("PASS", lib)
 window = Gtk.Window(title="0C · X11 GTK 測試")

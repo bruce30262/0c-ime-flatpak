@@ -31,8 +31,10 @@ elif phase == "verify":
     for command in ("check", "download", "apply", "schedule", "auto", "rollback"):
         run(command, "--json", error="package_managed")
     run("models", "download", "--json", error="unavailable")
+    if json.loads(run("api", "status", "--json"))["enabled"]:
+        raise RuntimeError("Vocabulary API enabled without explicit opt-in")
     if "zcflatpaktest" not in run("vocab", "list"):
         raise RuntimeError("Vocabulary missing")
-    print("PASS package-managed updates, bundled models and preserved vocabulary")
+    print("PASS package-managed updates, bundled models, API off by default and preserved vocabulary")
 else:
     raise SystemExit("Expected seed or verify")

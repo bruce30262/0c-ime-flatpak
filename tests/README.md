@@ -33,7 +33,7 @@ bash tests/test-bundle.sh
 - `test-runtime.sh` 讀取已安裝的 metadata，以臨時 Flatpak 來源、小型套件和隔離的 user 安裝驗證 GNOME Runtime 自動安裝、清理後保留，以及移除 0C 後的清理行為。若還有程式使用同一個 Runtime，測試會確認它保留到最後一個程式移除。此測試不會清理桌面使用者的套件。
 - `test-settings.py` 在 Xvfb 和無 Session Bus 的沙盒中直接開啟 GNOME 設定視窗，檢查主內容區有顯示，再經 KDE 入口確認 Zenity 權限提示可見。主內容區的像素對比只用來檢出空白視窗。正常選單路徑、文字內容和 Wayland 仍需桌面驗證。
 - `test-menu-launch.sh` 用模擬指令檢查 X11 與 Wayland 環境、設定頁參數、檔案缺失、user 和 system 安裝提示、主機通訊失敗以及其他啟動錯誤。範圍測試涵蓋兩種混裝方向、雙重安裝、查詢失敗和避免重複提醒，並確認提醒後仍會開啟原本指定的頁面。
-- 隱私檢查涵蓋 Git 追蹤檔案、套件內檔案、gzip 內容、常見個人路徑及金鑰格式。未追蹤檔案、舊提交與所有執行期網路行為不在檢查範圍內。
+- 隱私檢查涵蓋 Git 追蹤檔案、發版用的打包原始碼封存檔、套件內檔案、gzip 內容、常見個人路徑及金鑰格式。套件測試也會確認新建詞庫的 AI 加詞 API 預設關閉。未追蹤檔案、舊提交與實際網路流量不在檢查範圍內。
 
 ## 更新測試
 
@@ -47,7 +47,7 @@ bash tests/test-bundle.sh
 
 以上指令會推送至 GitHub，發布成功後一律設為 Latest。加上 `--dry-run` 會檢查工作目錄、遠端分支與標籤並預覽版號，不修改檔案或推送。`python3 tests/test-release.py` 以暫存 Git 倉庫離線驗證發版流程。若只想測試建置，可手動執行 0C Flatpak workflow 並下載產物。
 
-預設用相同內容建立另一個 commit，直接從暫存的 OSTree 套件庫安裝基準版，省去重新壓縮的時間。測試會寫入自訂輸入習慣和詞彙，再安裝 `out/` 中的新版 `.flatpak`，核對升級前後的 commit。若已有可信任的舊包，可改用以下命令測試兩個單檔套件之間的升級。
+預設用相同內容建立另一個 commit，從暫存的 OSTree 套件庫安裝基準版。測試會寫入自訂輸入習慣和詞彙，升級後再核對 commit 和資料。也可以用以下命令測試兩個可信任的單檔套件。若舊包來自已簽章的正式 Release，新包也必須通過該來源的簽章驗證，不能直接換成本機未簽章的建置。
 
 ```bash
 bash tests/test-bundle.sh /path/to/previous.flatpak

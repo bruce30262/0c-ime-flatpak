@@ -63,13 +63,14 @@ class PrivacyTests(unittest.TestCase):
         target = self.root / "archive.tar.gz"
         for name, owner, link, data, reject in [
                 ("bin/tool", "", "", b"ok", False),
+                ("bin/tool", "root", "", b"ok", False),
                 ("bin/tool", "", "../libexec/tool", b"", False),
                 ("bin/tool", "fixture", "", b"ok", True),
                 ("bin/tool", "", "../../outside", b"", True),
                 ("../outside", "", "", b"ok", True),
                 ("bin/tool", "", "", gzip.compress(PRIVATE), True)]:
             info = tarfile.TarInfo(name)
-            info.uname = owner
+            info.uname = info.gname = owner
             if link:
                 info.type = tarfile.SYMTYPE
                 info.linkname = link

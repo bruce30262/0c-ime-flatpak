@@ -70,7 +70,7 @@ for path in files.rglob("*"):
 assert not list(share.rglob("*.desktop"))
 licenses = share / "licenses"
 for item in ("LICENSE", "MODIFICATIONS.txt", "internal/simplified/opencc/LICENSE", "nlohmann-json-COPYRIGHT",
-             "legal/copyright", "legal/UNICODE-NOTICE.txt", "Go-LICENSE",
+             "legal/copyright", "legal/CC-BY-SA-4.0.txt", "legal/UNICODE-NOTICE.txt", "Go-LICENSE",
              "select/LICENSE", "punct/LICENSE"):
     assert (licenses / "0c-ime" / item).stat().st_size, item
 notices = (licenses / "0c-settings/NOTICES.txt").read_text(encoding="utf-8")
@@ -80,7 +80,8 @@ for notice in crates:
     name, version = notice.splitlines()[0].split()
     assert f"https://static.crates.io/crates/{name}/{name}-{version}.crate" in notice
     assert len(notice.strip().splitlines()) > 5, name
-assert not (files/"bin/0c-shortcut").exists()
+for path in ("bin/0c-shortcut", "bin/0c-mcp", "share/man/man1/0c-mcp.1", "share/man/man1/0c-update.1"):
+    assert not (files / path).exists(), path
 assert '0c-shortcut' not in (files/'bin/0c-update').read_text()
 dist = json.loads((share/'0c/distribution.json').read_text())
 assert dist['updates'] == 'package-manager' and not dist['model_download']
@@ -88,6 +89,7 @@ for path in ['libexec/0c/0c-settings', 'libexec/0c/settings-launch',
              'lib/fcitx5/lib0c.so', 'bin/0c-settings', 'bin/0c-handover', 'bin/0c-server', 'bin/0c-update',
              'libexec/0c/0c-server', 'libexec/0c/0c-update', 'libexec/0c/0c-neural',
              'share/0c/data/lexicon.bin', 'share/0c/data/lm.bin',
+             'share/0c/data/NOTICE.txt', 'share/0c/data/english/NOTICE.txt',
              'share/0c/neural/select/model.qsel', 'share/0c/neural/punct/model.qsel']:
     target = files / path
     assert target.is_file() and target.stat().st_size, path

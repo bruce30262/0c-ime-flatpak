@@ -4,7 +4,6 @@ set -eu
 base=@prefix@
 runtime=@gnome_platform_ref@
 app=@app@//@branch@
-addon=@id@//@branch@
 launcher=$base/libexec/0c/settings-launch
 
 fail() {
@@ -22,6 +21,7 @@ fi
 
 # Query the host only when opening Settings. A failed check must not prevent launch.
 repair_scope=
+hint='若使用 Flathub，'
 check_scopes() {
     local rows ref scope parent= plugin= message marker=
     rows=$(timeout -k 1 3 flatpak-spawn --host --env=LC_ALL=C \
@@ -41,6 +41,7 @@ check_scopes() {
     done <<< "$rows"
     [[ -n $parent && -n $plugin ]] || return 0
 
+    repair_scope=$parent
     if [[ $parent == both || $plugin == both ]]; then
         repair_scope=both
         message="偵測到重複安裝，設定視窗和桌面可能使用不同的版本。
@@ -49,7 +50,7 @@ Fcitx5：${parent/both/user + system}
 
 請確認桌面使用哪一份 Fcitx5，並將 0C 保留在相同範圍。若要保留兩份，請參考 README 的「雙重安裝」說明。"
     elif [[ $parent != "$plugin" ]]; then
-        repair_scope=$parent
+        hint="請先將 0C 安裝到 Fcitx5 所在的 $parent 範圍，重新登入後再試。若仍缺少 GNOME Runtime 且使用 Flathub，"
         message="Fcitx5 裝在 $parent，0C 裝在 $plugin。清理未使用的套件時，0C 可能被移除。
 
 請將 0C 安裝到 $parent。在下載目錄執行以下指令，將 <flatpak_file> 換成實際檔名。
@@ -106,18 +107,16 @@ if ! flatpak-spawn --host flatpak info --show-commit "runtime/$runtime" >/dev/nu
     if [[ $repair_scope == both ]]; then
         fail "找不到 $runtime。請先依 README 的「雙重安裝」確認要使用哪一份 Fcitx5，再從同一個範圍安裝此版本的 GNOME Runtime。"
     fi
-    hint='若使用 Flathub，'
-    if [[ -n $repair_scope ]]; then
-        scope=--$repair_scope
-        hint="請先將 0C 安裝到 Fcitx5 所在的 $repair_scope 範圍，重新登入後再試。若仍缺少 GNOME Runtime 且使用 Flathub，"
-    elif flatpak-spawn --host flatpak info --user --show-commit "$addon" >/dev/null 2>&1; then
-        scope=--user
-    else
-        scope=--system
+    if [[ -z $repair_scope ]]; then
+        fail "找不到 $runtime，也無法確認安裝範圍。請在桌面終端機執行：
+
+flatpak list --all --columns=ref,installation
+
+確認 Fcitx5 和 0C 的安裝範圍，再將 GNOME Runtime 安裝到 Fcitx5 所在的範圍。若使用自訂位置，請指定 --installation=安裝名稱。"
     fi
     fail "找不到 $runtime。${hint}請在桌面終端機執行：
 
-flatpak install $scope flathub $runtime
+flatpak install --$repair_scope flathub $runtime
 
 輸入法仍可使用。"
 fi

@@ -66,6 +66,13 @@ class ReleaseTests(unittest.TestCase):
         self.command("./release.sh")
         self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
 
+    def test_push_only_release_tag(self):
+        self.command("git", "config", "push.followTags", "true")
+        self.command("git", "tag", "-a", "draft", "-m", "Local notes")
+        self.command("./release.sh", "--rebuild", "--notes", "Test rebuild")
+        refs = self.command("git", "ls-remote", "--refs", "--tags", "origin")
+        self.assertEqual([line.split()[1] for line in refs.splitlines()], ["refs/tags/v1.9.0-1-r2"])
+
     def test_plain_version_then_revision(self):
         self.upstream("1.9.1")
         self.assertIn("v1.9.1-r1", self.command("./release.sh", "--dry-run"))
@@ -74,6 +81,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("refs/tags/v1.9.1-r1", refs.split())
         self.command("./release.sh")
         self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
+        self.upstream("1.9.1-0")
+        self.command("./release.sh")
+        self.assertIn("refs/tags/v1.9.1-0-r1", self.command("git", "ls-remote", "origin").split())
         self.upstream("1.9.1-1")
         self.command("./release.sh")
         revised = self.command("git", "ls-remote", "origin")
@@ -91,8 +101,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("refs/tags/v1.9.2-r1", self.command("git", "ls-remote", "origin").split())
 
     def test_release_notes(self):
+        self.env["GIT_EDITOR"] = "false"
         self.upstream("1.9.1-1")
         self.assertIn("更新至靈犀注音 1.9.1-1。", self.command("./release.sh"))
+        self.assertEqual(self.command("git", "cat-file", "-t", "v1.9.1-1-r1"), "tag")
         render = ("python3", "scripts/release-notes.py", "--repo-url", "https://example.org/repo")
         first = self.command(*render, "v1.9.1-1-r1")
         self.assertTrue(first.startswith("更新至靈犀注音 1.9.1-1。"))
@@ -110,6 +122,8 @@ class ReleaseTests(unittest.TestCase):
         self.command(*args)
         self.assertEqual(self.command("git", "diff", "--name-only", "HEAD^", "HEAD"), "config.sh")
         self.assertEqual(self.command("git", "cat-file", "-t", tag), "tag")
+        raw = subprocess.check_output(["git", "cat-file", "tag", tag], cwd=self.repo, env=self.env)
+        self.assertTrue(raw.endswith((summary + "\n").encode()))
         self.assertTrue(self.command(*render, tag).startswith(summary))
         # Match the shallow refspec used by the Actions checkout on tag pushes.
         runner = self.root / "runner"

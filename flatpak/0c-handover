@@ -27,16 +27,28 @@ def engine(address, op='health'):
         payload = json.dumps({'op': op}).encode()
         sock.sendall(struct.pack('<I', len(payload)) + payload)
         with sock.makefile('rb') as stream:
-            header = stream.read(4)
-            if not header and op == 'drain':
-                return None
-            size, = struct.unpack('<I', header)
-            if not 0 < size <= 1 << 20:
-                raise ValueError('invalid engine reply')
-            reply = json.loads(stream.read(size))
-            if reply.get('ok') is not True:
-                raise ValueError('engine rejected ' + op)
-            return reply['info']
+            return read_reply(stream, op)
+
+
+def read_reply(stream, op):
+    header = stream.read(4)
+    if not header and op == 'drain':
+        return None
+    if len(header) != 4:
+        raise ValueError('引擎回覆不完整。')
+    size, = struct.unpack('<I', header)
+    if not 0 < size <= 1 << 20:
+        raise ValueError('引擎回覆長度異常。')
+    data = stream.read(size)
+    if len(data) != size:
+        raise ValueError('引擎回覆不完整。')
+    reply = json.loads(data)
+    if not isinstance(reply, dict) or reply.get('ok') is not True:
+        raise ValueError('引擎未接受要求。')
+    info = reply.get('info')
+    if not isinstance(info, dict) or (op == 'health' and not isinstance(info.get('version'), str)):
+        raise ValueError('引擎狀態格式錯誤。')
+    return info
 
 
 def start_engine(address, version):

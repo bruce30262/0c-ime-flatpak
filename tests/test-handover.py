@@ -1,15 +1,47 @@
 """Exercise one-shot engine replacement without touching the user's session."""
 import io
+import json
 from pathlib import Path
 import runpy
+import struct
 import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
 module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'flatpak/0c-handover'))
 handover = module['handover']
+read_reply = module['read_reply']
 old = dict(version='1', composing='0')
 current = dict(version='2', composing='0')
+
+
+def frame(reply):
+    data = json.dumps(reply).encode()
+    return struct.pack('<I', len(data)) + data
+
+
+class ReplyTests(unittest.TestCase):
+    def test_health_and_drain(self):
+        data = frame(dict(ok=True, info=current))
+        for op in ('health', 'drain'):
+            self.assertEqual(read_reply(io.BytesIO(data), op), current)
+        self.assertIsNone(read_reply(io.BytesIO(), 'drain'))
+
+    def test_reject_incomplete_frames(self):
+        data = frame(dict(ok=True, info=current))
+        # Even a valid JSON body must fill the declared frame.
+        truncated = struct.pack('<I', len(data)) + data[4:]
+        for op in ('health', 'drain'):
+            for raw in (data[:3], truncated, struct.pack('<I', (1 << 20) + 1)):
+                with self.subTest(op=op, raw=raw), self.assertRaises(ValueError):
+                    read_reply(io.BytesIO(raw), op)
+        with self.assertRaises(ValueError):
+            read_reply(io.BytesIO(), 'health')
+
+    def test_reject_invalid_health(self):
+        for reply in ([], dict(ok=False), dict(ok=True, info=7), dict(ok=True, info={})):
+            with self.subTest(reply=reply), self.assertRaises(ValueError):
+                read_reply(io.BytesIO(frame(reply)), 'health')
 
 
 class HandoverTests(unittest.TestCase):

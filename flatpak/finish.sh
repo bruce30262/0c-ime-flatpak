@@ -4,7 +4,8 @@ src=$1
 source "$src/config.sh"
 p=$prefix
 cd "$src/flatpak"
-rm -f "$p/bin/0c-update" "$p/bin/0c-mcp" "$p/share/man/man1/0c-mcp.1"
+# Replace the updater symlink and omit the host-only stdio bridge and native manuals.
+rm -f "$p/bin/0c-update" "$p/bin/0c-mcp" "$p/share/man/man1"/0c-{update,mcp}.1
 for tool in 0c-server 0c-update; do install -m755 launch "$p/bin/$tool"; done
 install -m755 0c-handover "$p/bin/0c-handover"
 # Before flatpak/flatpak@ee9f87b, Flatpak looks for .ref under the mount
