@@ -15,7 +15,7 @@ test ! -f "$TEST_PREFIX/dialog-fail"
 MOCK
 chmod +x "$tmp/tools/zenity"
 trap 'rm -rf -- "$tmp"' EXIT
-cp -R config.sh flatpak patches "$tmp/"
+cp -R config.sh flatpak "$tmp/"
 python3 scripts/render.py "$tmp"
 mkdir -p "$tmp/bin" "$tmp/libexec/0c"
 sed 's|^base=.*|base="$TEST_PREFIX"|' "$tmp/flatpak/launch" > "$tmp/bin/0c-update"

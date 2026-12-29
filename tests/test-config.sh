@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-cp -R flatpak patches config.sh "$tmp/"
+cp -R flatpak config.sh "$tmp/"
 sed -i 's/^app=.*/app=org.test.Input/;s/^extension=.*/extension=Demo/;s/^version=.*/version=1.2.3-4/;s/^gnome=.*/gnome=123/' "$tmp/config.sh"
 source "$tmp/config.sh"
 meta="$tmp/flatpak/$id.metainfo.xml"
@@ -13,13 +13,21 @@ env -u SOURCE_DATE_EPOCH python3 scripts/render.py "$tmp"
 grep -Fq "date=\"$today\"" "$meta" || grep -Fq "date=\"$(date -u +%F)\"" "$meta"
 TZ=Asia/Taipei SOURCE_DATE_EPOCH=1704067199 python3 scripts/render.py "$tmp"
 grep -Fq 'date="2023-12-31"' "$meta"
+python3 - "$tmp/flatpak/$id.xml.gz" "$package_version" <<'PYTEST'
+import gzip
+import sys
+import xml.etree.ElementTree as ET
+
+with gzip.open(sys.argv[1]) as stream:
+    release, = ET.parse(stream).findall("component/releases/release")
+assert release.attrib == {"version": sys.argv[2], "timestamp": "1704067199"}
+PYTEST
 if SOURCE_DATE_EPOCH=invalid python3 scripts/render.py "$tmp" 2>"$tmp/error"; then
     exit 1
 fi
 grep -q 'Invalid SOURCE_DATE_EPOCH' "$tmp/error"
 echo 'PASS dynamic UTC release date and SOURCE_DATE_EPOCH'
 
-diff -r patches "$tmp/patches"
 grep -Fq "$prefix/bin" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$runtime_dir" "$tmp/flatpak/flatpak-config.h"
 grep -Fq "$app" "$tmp/flatpak/flatpak-config.h"

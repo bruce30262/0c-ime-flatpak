@@ -4,7 +4,7 @@
 
 ## 自動測試
 
-在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 C++20、GNU ld 或 lld、patch、D-Bus、Xvfb、xauth、xwininfo（Ubuntu 的 x11-utils）、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
+在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 GNU Make、C++20、GNU ld 或 lld、D-Bus、Xvfb、xauth、xwininfo（Ubuntu 的 x11-utils）、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
 
 ```bash
 export FLATPAK_USER_DIR="$(mktemp -d)"
@@ -20,7 +20,8 @@ bash tests/test-compat.sh
 bash tests/test-bundle.sh
 ```
 
-- 建置先套用兩份原始補丁，在 SDK 裡以原生模式編譯一次 Fcitx5 外掛。這個外掛只供測試。之後才加入生成的 flatpak-config.h、tray-icons.h 和 ZC_FLATPAK=1，編譯要打包的擴充。原生上游直接套用兩份 patch 即可，無須設定 config.sh。
+- 建置時先在 SDK 以原生模式編譯 Fcitx5 外掛供測試，再以 `-DZC_FLATPAK=1` 和生成的 `flatpak-config.h` 編譯擴充套件。兩者均直接使用上游 0.9.11 起提供的原始碼。
+- `test-config.sh` 和 `check-package.py` 核對 MetaInfo 的 UTC 日期與 AppStream 目錄的 Unix 時間戳，讓 Mint 更新管理員能讀取版本。
 - 相容性測試使用建置時核對過的上游原始碼，驗證未定義、關閉及啟用 Flatpak 旗標的路徑選擇。模擬沙盒檢查包含錯誤的應用 ID、缺少 runtime 目錄或啟動器、圖示清理。
 - 套件測試需要獨立的 FLATPAK_USER_DIR。若能看到已安裝的 ZeroC，會中止以免覆寫。測試結束時卸載測試用擴充。測試使用暫存設定、獨立 D-Bus、Xvfb 和關閉網路的 Flatpak，檢查實際載入的 lib0c.so、中文輸入、退格、選字、取消、混打、右 Shift、英文鍵盤及模型狀態。
 - `test-runtime.sh` 讀取已安裝的 metadata，以臨時 Flatpak 來源、小型套件和隔離的 user 安裝驗證 GNOME Runtime 自動安裝、清理後保留，以及移除 0C 後的清理行為。若還有程式使用同一個 Runtime，測試會確認它保留到最後一個程式移除。此測試不會清理桌面使用者的套件。

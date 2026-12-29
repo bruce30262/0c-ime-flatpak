@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the raw patches on the host, using the verified source cached by build-flatpak.sh.
+# Test the unmodified Fcitx5 sources with both upstream and package-specific paths.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ./config.sh
@@ -7,24 +7,23 @@ source ./config.sh
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 upstream=0c-ime-$version
+echo "$source_sha256  .cache/$upstream.tar.xz" | sha256sum --check
 tar -xf ".cache/$upstream.tar.xz" -C "$tmp" "$upstream/internal/product" \
-    "$upstream/platforms/linux-fcitx5/"{src,third_party}
+    "$upstream/platforms/linux-fcitx5/"{Makefile,src,test,third_party}
 fcitx="$tmp/$upstream/platforms/linux-fcitx5"
-for patchname in sandbox tray-icons; do
-    patch --batch -d "$fcitx/src" -p1 --fuzz=0 < "patches/$patchname.patch"
-done
-# Native builds need neither the generated Flatpak configuration nor the tray header.
+make -C "$fcitx" CXXFLAGS="-O0 -g0" test-flatpak
+
+# Only the enabled extension probe sees the generated header through -Iflatpak.
 cp -R flatpak config.sh "$tmp/"
 echo 'prefix=./mock-addon' >> "$tmp/config.sh"
 python3 scripts/render.py "$tmp"
-cp patches/tray-icons.h "$tmp/flatpak/"
 cd "$tmp"
 cat > probe.cpp <<'CPP'
 #include "client.cpp"  // also exercise the translation-unit-local runtimeDir()
 #include <iostream>
 #if defined(ZC_FLATPAK) && ZC_FLATPAK
 #include "tray-icons.h"
-// Simulate Flatpak's marker without root, a container, or edits to the patched code.
+// Simulate Flatpak's marker without root, a container, or edits to upstream.
 extern "C" int __real_access(const char *, int);
 extern "C" int __wrap_access(const char *path, int mode) {
     if (std::string_view(path) == "/.flatpak-info") return std::getenv("TEST_SANDBOX") ? 0 : -1;

@@ -18,8 +18,7 @@ cp -R "$src/gui/licenses" "$p/share/licenses"
 strip --strip-unneeded "$p"/lib/fcitx5/lib0c.so "$p"/libexec/0c/0c-{server,update}
 appstreamcli validate --no-net "$id.metainfo.xml"
 install -Dm644 "$id.metainfo.xml" "$p/share/metainfo/$id.metainfo.xml"
-mkdir -p "$p/share/app-info/xmls"
-{ echo '<components version="1.0">'; tail -n +2 "$id.metainfo.xml"; echo '</components>'; } | gzip -n > "$p/share/app-info/xmls/$id.xml.gz"
+install -Dm644 "$id.xml.gz" "$p/share/app-info/xmls/$id.xml.gz"
 cd "$src/upstream"
 notice="$p/share/licenses/0c-ime"
 mkdir -p "$notice"
@@ -29,9 +28,9 @@ install -Dm644 internal/simplified/opencc/LICENSE "$notice/internal/simplified/o
 grep '^// SPDX-FileCopyrightText:' platforms/linux-fcitx5/third_party/nlohmann/json.hpp \
     | LC_ALL=C sort -u > "$notice/nlohmann-json-COPYRIGHT"
 cat > "$notice/MODIFICATIONS.txt" <<EOF
-Unofficial Flatpak build of 0C $version, modified $(date -u -d "@$SOURCE_DATE_EPOCH" +%F).
-The Linux Fcitx5 patches here adapt sandbox paths and tray icons. Flatpak
-launchers handle settings, exports and package-managed updates.
+Unofficial Flatpak build $package_version of 0C $version, packaged $(date -u -d "@$SOURCE_DATE_EPOCH" +%F).
+Built with upstream Flatpak support. Package launchers handle settings,
+exports and package-managed updates.
 Source, models and packaging scripts are provided with the GitHub release.
 See the release README for dependency sources and build instructions.
 EOF
@@ -41,5 +40,4 @@ for model in select punct; do
 done
 find vendor -type f \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -exec cp --parents -t "$notice" {} +
 cp "$src/go/LICENSE" "$notice/Go-LICENSE"
-cp "$src"/patches/* "$notice/"
 "$p/libexec/0c/0c-server" -data "$p/share/0c/data" -check-data

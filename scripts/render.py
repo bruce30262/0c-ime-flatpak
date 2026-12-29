@@ -1,10 +1,12 @@
 """Render only explicit @name@ tokens in the temporary build tree."""
 from datetime import datetime, timezone
+import gzip
 import os
 import subprocess
 from pathlib import Path
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 root = Path(sys.argv[1])
 keys = "id app branch prefix runtime_dir gnome_platform_ref gnome arch package_version".split()
@@ -27,7 +29,7 @@ def render(src, dest):
     content = src.read_text()
     dest.write_text(re.sub(r"@([a-z_]+)@", lambda m: values[m[1]], content))
 
-# Only Flatpak builds include this generated header. Keep the upstream patches literal.
+# The upstream Fcitx5 plugin includes this header only in Flatpak mode.
 (root / "flatpak/flatpak-config.h").write_text(
     '#pragma once\n'
     f'#define ZC_FLATPAK_APP "{values["app"]}"\n'
@@ -37,4 +39,16 @@ def render(src, dest):
 
 for path in ("flatpak/0c-handover", "flatpak/launch", "flatpak/settings-launch", "flatpak/settings-spawn"):
     render(root/path, root/path)
-render(root/"flatpak/addon.metainfo.xml.in", root/"flatpak"/f'{values["id"]}.metainfo.xml')
+meta = root / "flatpak" / f'{values["id"]}.metainfo.xml'
+render(root / "flatpak/addon.metainfo.xml.in", meta)
+
+# MetaInfo uses a UTC date. AppStream catalogs use Unix seconds (required by Mint).
+component = ET.parse(meta).getroot()
+release, = component.findall("releases/release")
+del release.attrib["date"]
+release.set("timestamp", str(int(timestamp.timestamp())))
+catalog = ET.Element("components", version="1.0")
+catalog.append(component)
+(meta.parent / f'{values["id"]}.xml.gz').write_bytes(
+    gzip.compress(ET.tostring(catalog, encoding="utf-8"), mtime=0)
+)

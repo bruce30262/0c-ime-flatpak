@@ -1,4 +1,5 @@
 """Check extension layout before exporting the bundle."""
+from datetime import datetime, timezone
 from pathlib import Path
 import configparser
 import gzip
@@ -18,7 +19,7 @@ files = build / 'files'
 assert (files / Path(prefix).relative_to('/app') / '.ref').read_bytes() == b''
 share = files / 'share'
 
-# The small compressed catalog must contain exactly the public MetaInfo.
+# Apart from the release timestamp, the catalog must match the public MetaInfo.
 def read_xml(stream):
     data = stream.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024 or b"<!DOCTYPE" in data:
@@ -32,6 +33,10 @@ with gzip.open(share / 'app-info/xmls' / f'{addon}.xml.gz') as stream:
     catalog = read_xml(stream)
 assert catalog.tag == 'components' and len(catalog) == 1
 assert not (catalog.text or '').strip()
+release, = catalog[0].findall("releases/release")
+seconds = release.attrib.pop("timestamp")
+assert seconds.isdecimal() and "date" not in release.attrib
+release.set("date", datetime.fromtimestamp(int(seconds), timezone.utc).date().isoformat())
 assert ET.tostring(component) == ET.tostring(catalog[0]).strip()
 assert component.tag == 'component' and component.get('type') == 'addon'
 assert component.findtext('id') == addon and component.findtext('extends') == app
@@ -66,7 +71,7 @@ assert not list(share.rglob("*.desktop"))
 licenses = share / "licenses"
 for item in ("LICENSE", "MODIFICATIONS.txt", "internal/simplified/opencc/LICENSE", "nlohmann-json-COPYRIGHT",
              "legal/copyright", "legal/UNICODE-NOTICE.txt", "Go-LICENSE",
-             "select/LICENSE", "punct/LICENSE", "sandbox.patch", "tray-icons.patch"):
+             "select/LICENSE", "punct/LICENSE"):
     assert (licenses / "0c-ime" / item).stat().st_size, item
 notices = (licenses / "0c-settings/NOTICES.txt").read_text(encoding="utf-8")
 crates = notices.split("=" * 78 + "\nRust crate ")[1:]

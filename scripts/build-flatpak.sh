@@ -15,10 +15,9 @@ src=$tmp/stage
 mkdir -p "$src"
 source scripts/prepare-source.sh
 bash scripts/build-settings.sh "$src" "$tmp/settings"
-mkdir -p "$src/flatpak" "$src/patches"
+mkdir -p "$src/flatpak"
 cp config.sh "$src/"
 cp flatpak/{addon.metainfo.xml.in,0c-handover,launch,settings-launch,settings-spawn,package.sh,finish.sh} "$src/flatpak/"
-cp patches/{sandbox.patch,tray-icons.patch,tray-icons.h} "$src/patches/"
 python3 scripts/render.py "$src"
 flatpak build-init --type=extension "$tmp/build" "$id" "$sdk" "$app" "$branch"
 grep -Fxq "runtime=$runtime" "$tmp/build/metadata"

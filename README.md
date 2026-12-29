@@ -123,7 +123,7 @@ flatpak run --runtime="<runtime>" --command=/app/addons/ZeroC/libexec/0c/setting
 
 ## 來源與授權
 
-原始碼、字典和模型來自 [0C 上游 Releases](https://github.com/0c-biggo/0c-ime/releases)。0C 程式和本專案的打包腳本採 AGPL-3.0-only，圖示採 CC BY-SA 4.0，模型採 MIT，其他元件依各自授權。套件內的 `share/licenses/0c-ime/` 包含授權條款、來源清單與修改補丁。
+原始碼、字典和模型來自 [0C 上游 Releases](https://github.com/0c-biggo/0c-ime/releases)。0C 程式和本專案的打包腳本採 AGPL-3.0-only，圖示採 CC BY-SA 4.0，模型採 MIT，其他元件依各自授權。套件內的 `share/licenses/0c-ime/` 包含授權條款、來源清單與打包說明。自 0.9.11 起，套件直接使用[上游內建的 Flatpak 支援](https://github.com/0c-biggo/0c-ime/pull/166)，無須修改上游原始碼。
 
 同一版 [Release](https://github.com/bruce30262/0c-ime-flatpak/releases) 的 **Assets** 提供對應的上游原始碼（`0c-ime-<上游版本>.tar.xz`）、模型（`0c-ime-models-<上游版本>.tar.xz`）及打包原始碼（`0c-ime-flatpak-<套件版本>.tar.gz`）。下載這三個檔案與 `SOURCES.sha256` 後，可在下載目錄執行 `sha256sum -c SOURCES.sha256` 驗證。建置步驟見[測試說明](tests/README.md)。
 
