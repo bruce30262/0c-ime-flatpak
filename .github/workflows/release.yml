@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: flatpak-signing
+    outputs:
+      pages_name: ${{ steps.artifacts.outputs.pages_name }}
     permissions:
       actions: read
       contents: read
@@ -35,7 +37,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .merge_base_commit.sha) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GH_REPO/contents/config.sh?ref=main" --jq .sha) == "$(git hash-object config.sh)" ]]
           source config.sh
           [[ $GITHUB_REF_NAME == "v$package_version" ]]
           sudo apt-get update -qq
@@ -70,6 +73,7 @@ jobs:
           fi
 
       - name: Separate Release assets from the public repository
+        id: artifacts
         run: |
           source config.sh
           mv "site/$bundle" site/SHA256SUMS assets/
@@ -77,12 +81,15 @@ jobs:
           unset GNUPGHOME
           gpg --batch --dearmor < repository/signing-key.asc > expected.gpg
           gpg --batch --dearmor < site/signing-key.asc > actual.gpg
+          test -s expected.gpg
           cmp expected.gpg actual.gpg
+          echo "pages_name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           [[ $(du -sb site | cut -f1) -lt 1000000000 ]]
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-release
+          overwrite: true
           path: assets/
           if-no-files-found: error
           compression-level: 0
@@ -90,6 +97,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
+          name: ${{ steps.artifacts.outputs.pages_name }}
           path: site
           retention-days: 7
 
@@ -125,6 +133,8 @@ jobs:
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
           [[ ${package%-r*} == "$version" ]]
           [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
+          current=$(gh api "repos/$GH_REPO/contents/config.sh?ref=main" --jq .sha)
+          [[ $(gh api "repos/$GH_REPO/contents/config.sh?ref=$GITHUB_SHA" --jq .sha) == "$current" ]]
           cd assets
           gh release create "$tag" --verify-tag --latest \
             --title "0C IME Flatpak $tag" \
@@ -134,7 +144,7 @@ jobs:
             "0c-ime-flatpak-$package.tar.gz" SOURCES.sha256
 
   deploy:
-    needs: publish
+    needs: [publish, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -152,3 +162,5 @@ jobs:
           [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == "$GITHUB_REF_NAME" ]]
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.sign.outputs.pages_name }}

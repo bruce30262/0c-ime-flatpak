@@ -4,7 +4,7 @@
 
 ## 自動測試
 
-在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 GNU Make、C++20、GNU ld 或 lld、D-Bus、Xvfb、xauth、xwininfo（Ubuntu 的 x11-utils）、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
+在乾淨的 Linux x86_64 測試帳號中執行。除建置依賴，另需 GnuPG、OSTree、GNU Make、C++20、GNU ld 或 lld、D-Bus、Xvfb、xauth、xwininfo（Ubuntu 的 x11-utils）、GTK 3、Fcitx5 的 GTK 3 輸入模組及可匯入 gi 與 dbus 的 Python。若桌面函式庫安裝在另一套 Python，請設定 GTK_PYTHON。
 
 ```bash
 export FLATPAK_USER_DIR="$(mktemp -d)"
@@ -14,6 +14,8 @@ python3 -B tests/test-handover.py
 python3 -B tests/test-release.py
 bash tests/test-config.sh
 bash tests/test-menu-launch.sh
+bash tests/test-import-signing-key.sh
+bash tests/test-repo-update.sh
 ./scripts/install-deps.sh
 ./scripts/build-flatpak.sh
 bash tests/test-compat.sh

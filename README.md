@@ -6,6 +6,10 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 ## 下載與安裝
 
+**已裝過 0.9.10 或更早的單檔套件？** 請先看[舊版遷移](#舊版遷移)，不要直接覆裝新版。
+
+以下為首次安裝步驟。從 `0.9.11-r1` 起，正式 Release 的 `.flatpak` 會自動加入本專案的簽章更新來源。CI 測試產物不適用。
+
 1. 確認桌面已使用 Flatpak 版 Fcitx5。若尚未安裝，請先依 [Flathub 的 Fcitx5 頁面](https://flathub.org/apps/org.fcitx.Fcitx5) 安裝並設定桌面輸入法。
 2. 前往 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases)，從最新版的 **Assets** 下載 `.flatpak` 檔案。
 3. 若一併下載了同一版本的 `SHA256SUMS`，可先在下載目錄執行 `sha256sum -c SHA256SUMS` 核對檔案。
@@ -17,7 +21,7 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 5. **將 0C 裝在與 Fcitx5 相同的範圍。** 找到 `org.fcitx.Fcitx5` 的 `stable` 那一列，只執行對應的一條指令。將 `<flatpak_file>`（含尖括號）換成下載的完整檔名。
 
-   | 安裝範圍 | 安裝或更新指令 |
+   | 安裝範圍 | 首次安裝指令 |
    | --- | --- |
    | `user` | `flatpak install --user "./<flatpak_file>"` |
    | `system` | `flatpak install --system "./<flatpak_file>"` |
@@ -45,9 +49,26 @@ Fcitx5 使用 KDE Runtime，設定視窗使用 GNOME Runtime 提供的 WebKitGTK
 
 自 `v0.9.10` 之後，Flatpak 版本在完整的上游版本後加上 `-rN`，表示第 N 次打包。例如 `0.9.11-r2` 是上游 `0.9.11` 的第 2 次打包，`0.9.11-1-r1` 則是上游 `0.9.11-1` 的首次打包。舊版保留原名。
 
-目前未上架 Flathub，`flatpak update` 不會自動取得 GitHub 上的新版。請先備份個人資料、關閉設定視窗，再從 [GitHub Releases](https://github.com/bruce30262/0c-ime-flatpak/releases) 下載新版。依照[下載與安裝](#下載與安裝)第 4 步確認 `org.fcitx.Fcitx5.Addon.ZeroC` 和 Fcitx5 的範圍一致，再用第 5 步的對應指令更新。
+目前未上架 Flathub。從 `0.9.11-r1` 起，首次安裝正式套件或完成下方遷移後，請關閉設定視窗並執行 `flatpak update`。只想更新靈犀注音時，可執行 `flatpak update org.fcitx.Fcitx5.Addon.ZeroC`。
 
-**安裝完成後，請先完成組字，再從 Fcitx5 右鍵選單選「重啟」。** 重新啟動時，0C 會檢查背景引擎，必要時切換到新版。可在「靈犀注音設定」的「總覽」確認「目前執行的輸入引擎」版本。
+Linux Mint 27 更新管理員只列出系統範圍的 Flatpak 更新。若看見套件 ID 和 commit 簡碼，可用 `flatpak info --show-origin org.fcitx.Fcitx5.Addon.ZeroC` 查詢來源名稱，再執行 `flatpak update --appstream <來源名稱>` 重新整理版本資訊。
+
+### 舊版遷移
+
+從 0.9.10 或更早的單檔套件升級時，只需遷移一次。直接覆裝可能沿用舊來源停用簽章驗證的設定。已直接覆裝的使用者也請執行以下步驟。
+
+先備份個人詞庫並關閉設定視窗。依照[安裝步驟 4](#下載與安裝) 確認範圍。以下以 `system` 為例，若使用 `user`，請將兩行的 `--system` 都改為 `--user`。
+
+```sh
+flatpak remote-add --system zeroc https://bruce30262.github.io/0c-ime-flatpak/zeroc.flatpakrepo
+flatpak install --system --reinstall zeroc org.fcitx.Fcitx5.Addon.ZeroC//stable
+```
+
+請在第一行成功後再執行第二行。若已有同名來源，請先核對來源網址及[簽章公鑰](repository/signing-key.asc)。完成後，`flatpak info --show-origin org.fcitx.Fcitx5.Addon.ZeroC` 應顯示 `zeroc`。若簽章驗證失敗，請停止更新並回報，勿停用驗證。
+
+### 更新後啟用新版
+
+**更新完成後，請先完成組字，再從 Fcitx5 右鍵選單選「重啟」。** 重新啟動時，0C 會檢查背景引擎，必要時切換到新版。可在「靈犀注音設定」的「總覽」確認「目前執行的輸入引擎」版本。
 
 若桌面不提供「重啟」（例如 Cinnamon Wayland），或引擎版本仍未更新，可以執行以下指令，無須登出。此指令適用於包含 `0c-handover` 的新版套件。
 
@@ -92,7 +113,7 @@ flatpak run --command=/app/addons/ZeroC/bin/0c-handover org.fcitx.Fcitx5//stable
 
 * **安裝時找不到所需的 Runtime**
 
-0C 套件從 GitHub Releases 下載，GNOME Runtime 則由 Flatpak 來源提供。執行 `flatpak remotes --user` 或 `flatpak remotes --system`，確認安裝範圍內有提供該版本的來源。只在另一個範圍設定來源時，自動下載可能失敗。若設定視窗提示缺少 GNOME Runtime，請先確認安裝範圍。提示中的 `flathub` 是來源名稱，使用其他來源時，請換成提供指定版本的來源名稱。
+0C 的更新來源只提供輸入法擴充套件，GNOME Runtime 需要另外的 Flatpak 來源。執行 `flatpak remotes --user` 或 `flatpak remotes --system`，確認安裝範圍內有提供該版本的來源。只在另一個範圍設定來源時，自動下載可能失敗。若設定視窗提示缺少 GNOME Runtime，請先確認安裝範圍。提示中的 `flathub` 是來源名稱，使用其他來源時，請換成提供指定版本的來源名稱。
 
 * **可以打字，但無法從選單開啟「靈犀注音設定」**
 
