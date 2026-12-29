@@ -23,7 +23,7 @@ fixture() {
 import_key() {
     GNUPGHOME=$(mktemp -d "$tmp/keys-XXXXXXXX")
     FLATPAK_GPG_KEY="$1" FLATPAK_GPG_PRIVATE_KEY="$2" FLATPAK_GPG_PASSPHRASE="$3" \
-        scripts/import-signing-key.sh
+        scripts/import-signing-key.sh "$tmp/current.asc"
 }
 reject() {
     if import_key "$@" >"$tmp/error" 2>&1; then
@@ -38,17 +38,31 @@ for mode in plain encrypted; do
     if [[ $mode == encrypted ]]; then pass='disposable test passphrase'; fi
     export GNUPGHOME="$tmp/keys-$mode"
     mkdir "$GNUPGHOME"
-    fixture --quick-gen-key 'Test signer <ci@example.invalid>' ed25519 cert 1d
+    fixture --quick-gen-key 'Test signer <ci@example.invalid>' ed25519 cert 0
     primary=$(fixture --with-colons --list-keys | awk -F: '$1 == "fpr" {print $10}')
     fixture --quick-add-key "$primary" ed25519 sign 1d
-    fixture --export "$primary" > "$tmp/public.gpg"
     sub=$(fixture --armor --export-secret-subkeys "$primary")
     full=$(fixture --armor --export-secret-keys "$primary")
+
+    # Exercise an existing CI secret after a change to its public expiry.
+    if [[ $mode == encrypted ]]; then
+        sleep 1  # The new binding signature needs a later timestamp.
+        fixture --quick-set-expire "$primary" 0 '*'
+    fi
+    fixture --armor --export "$primary" > "$tmp/current.asc"
+    fixture --export "$primary" > "$tmp/public.gpg"
 
     reject "$primary" "$full" "$pass"
     reject "$(printf '%040d' 0)" "$sub" "$pass"
     if [[ -n $pass ]]; then reject "$primary" "$sub" wrong; fi
     import_key "$primary" "$sub" "$pass"
+
+    # The client and release workflow require the exact published certificate.
+    gpg --batch --export "$primary" | cmp "$tmp/public.gpg" -
+    if [[ $mode == encrypted ]]; then
+        gpg --batch --with-colons --list-secret-keys |
+            awk -F: '$1 == "ssb" && $7 == "" { found++ } END { exit !(found == 1) }'
+    fi
 
     repo="$tmp/repo-$mode"
     ostree init --repo="$repo" --mode=archive-z2

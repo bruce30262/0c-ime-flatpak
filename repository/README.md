@@ -23,5 +23,5 @@
 - 建置完成後，簽章工作會檢查提交已在 main 的歷史內，並核對目前的 config.sh。簽章工作只有讀取權限。只有匯入步驟取得子金鑰和密碼，簽署完成即清除臨時金鑰圈。
 - 發布工作只取得已簽署的附件，不執行專案腳本。發布成功後才部署 Pages。若只有部署失敗，在該次 Actions 使用 **Re-run failed jobs**，保留原本的 Release 和同一份 Pages 產物。產物保留 7 天，逾期應發行新的打包修訂。請勿移動已發布的標籤。
 - 用 `flatpak remote-info zeroc org.fcitx.Fcitx5.Addon.ZeroC` 驗證新版本。若是首次安裝單檔套件，請改用 `flatpak info --show-origin org.fcitx.Fcitx5.Addon.ZeroC` 顯示的來源名稱。核對新舊版本、下載校驗、更新後可輸入，並檢查 `flatpak remotes --show-details` 中該來源沒有 `no-gpg-verify`。
-- 用 `gpg --show-keys --with-subkey-fingerprint repository/signing-key.asc` 檢查到期日。提前更新子金鑰，並在舊金鑰失效前驗證既有用戶端已取得新公鑰。只替換 repo 內的公鑰不會同步更新既有用戶端的信任設定。
+- 用 `gpg --show-keys --with-subkey-fingerprint repository/signing-key.asc` 檢查到期日。目前主金鑰與簽章子金鑰都沒有到期日。發行時會先匯入這份公鑰，因此同一把子金鑰調整效期後，原有的 Secrets 仍可使用。更換子金鑰時，請更新 Secrets，並確認既有用戶端已取得新公鑰。只替換 repo 內的公鑰不會同步更新既有用戶端的信任設定。
 - 若懷疑子金鑰外洩，立即停用發布、移除環境 Secrets，使用離線主金鑰撤銷該子金鑰，並另行公告新指紋及安全遷移方式。刪除 Secrets 不能撤回已匯出的私鑰。

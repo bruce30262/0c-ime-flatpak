@@ -57,7 +57,7 @@ jobs:
         env:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           FLATPAK_GPG_PASSPHRASE: ${{ secrets.FLATPAK_GPG_PASSPHRASE }}
-        run: scripts/import-signing-key.sh
+        run: scripts/import-signing-key.sh repository/signing-key.asc
 
       - name: Sign the tested commit and export the bundle with its update URL
         run: |

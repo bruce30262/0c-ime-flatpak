@@ -34,6 +34,10 @@ printf '%s\n' "$armor" | "${gpg_ci[@]}" --list-packets 2>/dev/null |
          END { exit !(count == 1 && dummy == 1) }' ||
     die "Expected a GnuPG --export-secret-subkeys export without the primary private key."
 
+# Import the current public certificate first. A previous export of the same
+# signing subkey can contain an older binding signature with an expiry date.
+[[ $# == 1 && -s $1 ]] || die "Expected the current public signing certificate."
+"${gpg_ci[@]}" --import "$1" || die "Public signing certificate import failed."
 printf '%s\n' "$armor" | "${gpg_ci[@]}" --pinentry-mode loopback --passphrase-fd 3 \
     --import 3<<<"$passphrase" 2>/dev/null || die "Signing subkey import failed. Check the export and passphrase."
 unset armor
