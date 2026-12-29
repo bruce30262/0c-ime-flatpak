@@ -1,0 +1,94 @@
+name: Refresh 0.9.11-r1 Pages install links
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-pages.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test all installation paths with disposable keys
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+          flatpak --version
+          bash tests/test-repo-update.sh
+
+      - name: Restore the verified Pages archive from release run 52440060168
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == v0.9.11-r1 ]]
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/18110499199/zip" -o pages.zip
+          echo '5f5f47a2ffe8815cf0ca056979ec441b9e71cae666c0d126c32af16f7e7c3e0e  pages.zip' | sha256sum -c -
+          mkdir "$GITHUB_WORKSPACE/site"
+          unzip -p pages.zip artifact.tar | tar --no-same-owner -xf - -C "$GITHUB_WORKSPACE/site"
+
+      - name: Verify the original signatures and refresh the public links
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config.sh
+          [[ $package_version == 0.9.11-r1 ]]
+          export GNUPGHOME=$(mktemp -d)
+          gpg --batch --dearmor < repository/signing-key.asc > "$RUNNER_TEMP/expected.gpg"
+          gpg --batch --dearmor < site/signing-key.asc | cmp - "$RUNNER_TEMP/expected.gpg"
+          ref=runtime/$id/$arch/$branch
+          client=$RUNNER_TEMP/client
+          ostree --repo="$client" init --mode=archive
+          ostree --repo="$client" remote add --set=gpg-verify=true --set=gpg-verify-summary=true \
+            --gpg-import="$RUNNER_TEMP/expected.gpg" zeroc "file://$PWD/site/repo"
+          ostree --repo="$client" pull --untrusted zeroc "$ref"
+          [[ $(ostree --repo="$client" rev-parse "zeroc:$ref") == c7c3910f1e2693521ea8cddb3fadfc273d4380968d8f4ad015a39c3948a4a3c2 ]]
+          cp site/zeroc.flatpakrepo "$RUNNER_TEMP/original.flatpakrepo"
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          scripts/render-repository.sh site "$url"
+          cmp site/zeroc.flatpakrepo "$RUNNER_TEMP/original.flatpakrepo"
+          echo 'ed812c177b0cea38a8d76f58fecaec9601607df24469ed14439a4bf62b665404  site/zeroc.flatpakref' | sha256sum -c -
+          echo '512a1e72fff1c8fd6c5f5131e39e7353d822aa8541c3bb30bb0a47a126f3fd13  site/repo/summary' | sha256sum -c -
+          echo 'b5a98fe385104ab7fe96f936ae9eaab404612b4cf00812b517875fa25e13a970  site/repo/summary.sig' | sha256sum -c -
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Reject stale deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == v0.9.11-r1 ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
