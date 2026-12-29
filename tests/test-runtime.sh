@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Replay the installed add-on's metadata against a tiny, offline Flatpak repository.
 set -euo pipefail
-source "$(dirname "$0")/../config.sh"
+project=$(realpath "$(dirname "$0")/..")
+source "$project/config.sh"
 metadata=$(realpath "${1:?Pass the installed ZeroC metadata file}")
 root=$(mktemp -d)
 trap 'rm -r -- "$root"' EXIT
@@ -46,7 +47,7 @@ flatpak install --user --noninteractive fixtures "$app//$branch"
 
 # The local bundle is independent of the remote supplying the runtimes.
 cp "$metadata" tree/metadata
-flatpak build-export --runtime --files=files addon-repo tree "$branch" >/dev/null
+"$project/scripts/export-extension.sh" addon-repo tree >/dev/null
 flatpak build-bundle --runtime addon-repo addon.flatpak "$id" "$branch"
 check_refs() {
     flatpak list --user --columns=ref | LC_ALL=C sort > installed

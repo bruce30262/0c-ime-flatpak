@@ -47,6 +47,12 @@ flatpak install --user --noninteractive --bundle "out/$bundle"
 new=$(flatpak info --user --show-commit "$id//$branch")
 if [[ $old == "$new" ]]; then echo 'Expected a different commit' >&2; exit 1; fi
 echo "Flatpak commit $old -> $new"
+# Check the actual bundle as well as the small system-helper fixtures.
+keys=$(ostree --repo="$FLATPAK_USER_DIR/repo" show --list-metadata-keys "$new")
+if grep -Fxq xa.extra-data-sources <<<"$keys"; then
+    echo 'Unexpected extra downloads in the exported bundle' >&2
+    exit 1
+fi
 (cd "$dir/data/zeroc/.local/share" && sha256sum -c "$dir/before")
 check_update verify
 location=$(flatpak info --user --show-location "$id//$branch")

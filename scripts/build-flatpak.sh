@@ -48,7 +48,7 @@ autodelete=false
 EOF
 python3 -B tests/check-build-paths.py "$tmp/build/files"
 python3 -B tests/check-package.py "$tmp/build"
-flatpak build-export --runtime --files=files "$tmp/repo" "$tmp/build" "$branch"
+scripts/export-extension.sh "$tmp/repo" "$tmp/build"
 flatpak build-bundle --runtime "$tmp/repo" "$tmp/$bundle" "$id" "$branch"
 mv "$tmp/$bundle" out/
 (cd out && sha256sum "$bundle" | tee SHA256SUMS)

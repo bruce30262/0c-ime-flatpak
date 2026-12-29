@@ -69,13 +69,15 @@ runtime=$gnome_platform_ref
 NoRuntime=false
 EOF
 
-fixture() {
-    echo "$1" >"$tmp/ext/files/revision"
-    flatpak build-export --runtime --files=files "$tmp/source" "$tmp/ext" "$branch"
-}
 publish() {
-    local site="$tmp/$1"
-    fixture "$1"
+    local site="$tmp/$1" keys
+    echo "$1" >"$tmp/ext/files/revision"
+    scripts/export-extension.sh "$tmp/source" "$tmp/ext"
+    keys=$(ostree --repo="$tmp/source" show --list-metadata-keys "$ref")
+    if grep -Fxq xa.extra-data-sources <<<"$keys"; then
+        echo "Unexpected extra download metadata" >&2
+        exit 1
+    fi
     bash scripts/build-repository.sh "$tmp/source" "$site" "$url"
     (cd "$site" && sha256sum -c SHA256SUMS && test -s "$bundle")
     gpg --batch --dearmor <"$site/signing-key.asc" | cmp - "$tmp/pub.gpg"
@@ -106,9 +108,12 @@ check_install() {
     flatpak info --user "$gnome_platform_ref" >/dev/null
 }
 
-fixture legacy
+# Keep the legacy bundle's original metadata for migration tests.
+echo legacy >"$tmp/ext/files/revision"
+flatpak build-export --runtime --files=files "$tmp/source" "$tmp/ext" "$branch"
 flatpak build-bundle --runtime "$tmp/source" "$tmp/legacy.flatpak" "$id" "$branch"
 publish first
+bash tests/test-system-helper.sh "$tmp" "$url" first
 clients=(flatpakref remote bundle migrated)
 for name in "${clients[@]}"; do
     client "$name"
@@ -132,6 +137,7 @@ for name in "${clients[@]}"; do
 done
 
 publish second
+bash tests/test-system-helper.sh "$tmp" "$url" second
 for name in "${clients[@]}"; do
     client "$name"
     updates=$(flatpak remote-ls --user --updates --columns=ref)
