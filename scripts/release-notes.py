@@ -1,7 +1,7 @@
 """Preview a release summary locally or render GitHub Markdown in the build job."""
 import argparse
-from pathlib import Path
 import re
+import subprocess
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("tag")
@@ -13,19 +13,22 @@ match = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+)?)-r([1-9][0-9]*)", ar
 if not match:
     parser.error("Invalid Flatpak release tag")
 version, revision = match.groups()
-path = Path("release-notes") / f"{args.tag}.md"
-if path.parent.is_symlink() or path.is_symlink():
-    parser.error("Release notes must not use symlinks")
-if args.notes is not None:
-    if path.exists():
-        parser.error(f"Already have {path}. Edit the tracked file or omit --notes.")
-    summary = args.notes
-elif path.is_file():
-    summary = path.read_text(encoding="utf-8")
-elif revision == "1":
-    summary = f"更新至靈犀注音 {version}。"
-else:
-    parser.error(f"Describe what changed with --notes or commit {path} before rebuilding.")
+summary = args.notes
+if summary is None:
+    # A lightweight tag would return its commit message. Only read the body of
+    # our annotated tags, excluding the title and any signature.
+    annotation = subprocess.check_output(
+        ["git", "tag", "--list", args.tag,
+         "--format=%(objecttype)%00%(contents:subject)%00%(contents:body)"],
+        encoding="utf-8",
+    )
+    prefix = "\0".join(("tag", f"0C IME Flatpak {args.tag}", ""))
+    if annotation.startswith(prefix):
+        summary = annotation.removeprefix(prefix)
+    elif revision == "1":
+        summary = f"更新至靈犀注音 {version}。"
+    else:
+        parser.error("Describe the change with --notes when rebuilding.")
 summary = "\n".join(line.rstrip() for line in summary.splitlines()).strip()
 if not summary or len(summary) > 10000 or "\0" in summary:
     parser.error("Provide a nonempty summary of at most 10000 characters.")

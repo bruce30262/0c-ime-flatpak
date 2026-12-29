@@ -40,7 +40,7 @@ bash tests/test-bundle.sh
 - `./release.sh --rebuild --notes "修正系統範圍安裝失敗的問題"` 將 `pkgrel` 加 1，保留上游版本與雜湊。
 - `./release.sh --current` 僅用於發佈已手動備妥且尚未發佈的版本。
 
-重打包（`-r2` 起）必須說明改動。`--notes` 會將摘要存入 `release-notes/<完整標籤>.md` 並一併提交。也可事先提交這個檔案，發版時省略 `--notes`。
+重打包（`-r2` 起）須用 `--notes` 說明改動。測試會確認 CI 能從標籤讀出摘要，且版本提交只修改 `config.sh`。
 
 以上指令會推送至 GitHub，發布成功後一律設為 Latest。加上 `--dry-run` 會檢查工作目錄、遠端分支與標籤並預覽版號，不修改檔案或推送。`python3 tests/test-release.py` 以暫存 Git 倉庫離線驗證發版流程。若只想測試建置，可手動執行 0C Flatpak workflow 並下載產物。
 

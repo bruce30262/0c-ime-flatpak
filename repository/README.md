@@ -20,7 +20,7 @@
 
 上游發布新版時，執行 `./release.sh`，發行說明會自動列出上游版號和連結。已先將版號與雜湊合併到 main、尚未發行時使用 `./release.sh --current`。可在各指令加上 `--dry-run` 預覽。
 
-同一上游版本重打包時，請寫明本次改動，例如 `./release.sh --rebuild --notes "修正系統範圍安裝失敗的問題"`。摘要會與版號一起提交。也可事先提交 `release-notes/<完整標籤>.md`，例如 [v0.9.11-r2.md](../release-notes/v0.9.11-r2.md)，再執行 `./release.sh --rebuild`。
+同一上游版本重打包時，請寫明本次改動，例如 `./release.sh --rebuild --notes "修正系統範圍安裝失敗的問題"`。初稿會留在 Git 標籤註解，僅在建立 Release 時讀取。日後直接在 GitHub 的 Release 頁面編輯，不必重新打包。
 
 - 建置完成後，簽章工作會檢查提交已在 main 的歷史內，並核對目前的 config.sh。簽章工作只有讀取權限。只有匯入步驟取得子金鑰和密碼，簽署完成即清除臨時金鑰圈。
 - 發布工作讀取簽章工作傳來的附件與發行說明，不執行專案腳本。發布成功後才部署 Pages。若只有部署失敗，在該次 Actions 使用 **Re-run failed jobs**，保留原本的 Release 和同一份 Pages 產物。產物保留 7 天，逾期應發行新的打包修訂。請勿移動已發布的標籤。

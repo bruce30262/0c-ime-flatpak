@@ -62,11 +62,7 @@ latest=$({ git tag --list "$pattern"; cut -f2 <<<"$refs"; } |
 printf '%s\n' "$latest" "$tag" | sort -VC || die "Found a newer package tag: $latest"
 
 echo "Release target: $tag"
-note_file=release-notes/$tag.md
-if [[ -f $note_file ]]; then
-    git ls-files --error-unmatch -- "$note_file" >/dev/null || die "Commit $note_file first."
-fi
-if $dry_run && [[ $pkgrel != 1 && ! -f $note_file && ${#notes[@]} == 0 ]]; then
+if $dry_run && [[ $pkgrel != 1 && ${#notes[@]} == 0 ]]; then
     echo "Rebuilding will require --notes TEXT."
 else
     summary=$(python3 scripts/release-notes.py "$tag" "${notes[@]}")
@@ -81,19 +77,16 @@ case "$mode" in
     latest) python3 scripts/update-version.py "$version" ;;
     rebuild) sed -i "s/^pkgrel=.*/pkgrel=$pkgrel/" config.sh ;;
 esac
-files=()
-if [[ $mode != current ]]; then files+=(config.sh); fi
+if [[ $mode != current ]]; then
+    git diff --check -- config.sh
+    git commit --only -m "Prepare Flatpak $tag" -- config.sh
+fi
 if (( ${#notes[@]} )); then
-    mkdir -p release-notes
-    (set -C; printf '%s\n' "$summary" > "$note_file")
-    files+=("$note_file")
+    # Use the annotation once when creating the GitHub Release.
+    git tag -a --cleanup=verbatim -m "0C IME Flatpak $tag" -m "$summary" "$tag" HEAD
+else
+    git tag "$tag" HEAD
 fi
-if (( ${#files[@]} )); then
-    git add -- "${files[@]}"
-    git diff --cached --check -- "${files[@]}"
-    git commit --only -m "Prepare Flatpak $tag" -- "${files[@]}"
-fi
-git tag "$tag" HEAD
 if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"; then
     echo "Check origin and retry with git push --atomic origin HEAD:refs/heads/main refs/tags/$tag" >&2
     exit 1

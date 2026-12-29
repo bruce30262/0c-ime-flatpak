@@ -38,8 +38,8 @@ class ReleaseTests(unittest.TestCase):
         self.command("git", "push", "origin", "main")
         self.initial = self.command("git", "ls-remote", "origin")
 
-    def command(self, *args, fail=False):
-        result = subprocess.run(args, cwd=self.repo, env=self.env, text=True, capture_output=True)
+    def command(self, *args, fail=False, cwd=None):
+        result = subprocess.run(args, cwd=cwd or self.repo, env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode != 0, fail, result.stderr)
         return result.stdout.strip()
 
@@ -103,13 +103,25 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("/releases/tag/v1.9.1-1)", first)
         tag = "v1.9.1-1-r2"
         self.command(*render, tag, fail=True)
-        summary = "- 修正 `--system` 安裝。\n- $(touch unsafe) & **Markdown**"
+        summary = "## 改動\n\n- 修正 `--system` 安裝。\n- $(touch unsafe) & **Markdown**"
         args = ("./release.sh", "--rebuild", "--notes", summary)
         self.assertIn(summary, self.command(*args, "--dry-run"))
         self.assertFalse(self.command("git", "status", "--porcelain"))
         self.command(*args)
-        self.assertEqual(self.command("git", "show", f"{tag}:release-notes/{tag}.md"), summary)
+        self.assertEqual(self.command("git", "diff", "--name-only", "HEAD^", "HEAD"), "config.sh")
+        self.assertEqual(self.command("git", "cat-file", "-t", tag), "tag")
         self.assertTrue(self.command(*render, tag).startswith(summary))
+        # Match the shallow refspec used by the Actions checkout on tag pushes.
+        runner = self.root / "runner"
+        self.command("git", "init", runner)
+        ref = "refs/tags/" + tag
+        self.command("git", "fetch", "--depth=1", "--no-tags", (self.root / "origin").as_uri(),
+                     f"+{ref}:{ref}", cwd=runner)
+        self.command("git", "checkout", "--detach", ref, cwd=runner)
+        self.assertEqual(self.command("git", "rev-parse", "HEAD", cwd=runner),
+                         self.command("git", "rev-parse", "HEAD"))
+        self.assertTrue(self.command(*render, tag, cwd=runner).startswith(summary))
+        self.assertFalse((runner / "unsafe").exists())
         self.command(*render, "v1.9.1-1-r3", fail=True)
         self.assertFalse((self.repo / "unsafe").exists())
         self.assertFalse(self.command("git", "status", "--porcelain"))
@@ -128,19 +140,18 @@ class ReleaseTests(unittest.TestCase):
         self.command("git", "commit", "-am", "Set revision")
         self.command("git", "push", "origin", "main")
         self.command("./release.sh", "--current", fail=True)
+        head = self.command("git", "rev-parse", "HEAD")
         self.command("./release.sh", "--current", "--notes", "修正設定")
-        self.assertEqual(self.command("git", "show", "v1.9.0-1-r2:release-notes/v1.9.0-1-r2.md"), "修正設定")
+        self.assertEqual(self.command("git", "rev-parse", "HEAD"), head)
+        self.assertEqual(self.command("python3", "scripts/release-notes.py", "v1.9.0-1-r2"), "修正設定")
 
-    def test_prepared_notes_are_not_overwritten(self):
-        path = self.repo / "release-notes/v1.9.0-1-r2.md"
-        path.parent.mkdir()
-        path.write_text("修正安裝")
-        self.command("git", "add", "release-notes")
-        self.command("git", "commit", "-m", "Prepare summary")
-        self.command("git", "push", "origin", "main")
-        self.command("./release.sh", "--rebuild", "--notes", "overwrite", fail=True)
-        self.assertIn("修正安裝", self.command("./release.sh", "--rebuild"))
-        self.assertEqual(path.read_text(), "修正安裝")
+    def test_commit_text_does_not_become_release_notes(self):
+        tag = "v1.9.0-1-r2"
+        self.command("git", "commit", "--allow-empty", "-m", f"0C IME Flatpak {tag}", "-m", "private draft")
+        self.command("git", "tag", tag)
+        self.command("python3", "scripts/release-notes.py", tag, fail=True)
+        self.command("git", "tag", "-a", "v1.9.0-1-r3", "-m", "unrelated", "-m", "test")
+        self.command("python3", "scripts/release-notes.py", "v1.9.0-1-r3", fail=True)
 
     def test_invalid_version(self):
         for version in ("1.9.1-r1", "1.9.1-rc1", "1.9", "1.9.1-", "1.9.1.2"):
