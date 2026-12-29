@@ -82,10 +82,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak ostree dbus-x11 xvfb xauth x11-utils \
             fcitx5-frontend-gtk3 gir1.2-gtk-3.0 python3-gi python3-dbus \
-            g++ make xz-utils curl ca-certificates
+            g++ make xz-utils curl ca-certificates gnupg
           mkdir -m 700 "$RUNNER_TEMP/zeroc-runtime"
           echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/zeroc-runtime" >> "$GITHUB_ENV"
           echo "FLATPAK_USER_DIR=$RUNNER_TEMP/zeroc-flatpak" >> "$GITHUB_ENV"
+
+      - name: Test signing, migration and updates with disposable keys
+        run: |
+          bash tests/test-import-signing-key.sh
+          bash tests/test-repo-update.sh
 
       - name: Install Fcitx5 and runtimes from Flathub
         run: |

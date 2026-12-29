@@ -6,12 +6,95 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: flatpak-release
+  cancel-in-progress: false
+
 jobs:
   build:
     uses: ./.github/workflows/flatpak.yml
 
-  publish:
+  sign:
     needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: flatpak-signing
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            repository
+
+      - name: Verify the tag and tested bundle before accessing the signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          source config.sh
+          [[ $GITHUB_REF_NAME == "v$package_version" ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+          gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
+          (cd assets && sha256sum --check SHA256SUMS && sha256sum --check SOURCES.sha256)
+          ostree init --repo=input --mode=archive
+          flatpak build-import-bundle input "assets/$bundle"
+          key=$(gpg --batch --show-keys --with-colons repository/signing-key.asc |
+            awk -F: '$1=="pub"{pub=1} $1=="fpr" && pub{print $10;pub=0}')
+          [[ $key =~ ^[0-9A-F]{40}$ ]]
+          echo "FLATPAK_GPG_KEY=$key" >> "$GITHUB_ENV"
+          echo "GNUPGHOME=$(mktemp -d /tmp/zeroc-sign.XXXXXXXX)" >> "$GITHUB_ENV"
+
+      - name: Import the signing subkey
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_PASSPHRASE: ${{ secrets.FLATPAK_GPG_PASSPHRASE }}
+        run: scripts/import-signing-key.sh
+
+      - name: Sign the tested commit and export the bundle with its update URL
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          scripts/build-repository.sh input site "$url"
+
+      - name: Discard the temporary signing keyring
+        if: always()
+        run: |
+          if [[ -n ${GNUPGHOME:-} && $GNUPGHOME == /tmp/zeroc-sign.???????? ]]; then
+            gpgconf --kill gpg-agent || true
+            rm -r -- "$GNUPGHOME"
+          fi
+
+      - name: Separate Release assets from the public repository
+        run: |
+          source config.sh
+          mv "site/$bundle" site/SHA256SUMS assets/
+          (cd assets && sha256sum --check SHA256SUMS && sha256sum --check SOURCES.sha256)
+          unset GNUPGHOME
+          gpg --batch --dearmor < repository/signing-key.asc > expected.gpg
+          gpg --batch --dearmor < site/signing-key.asc > actual.gpg
+          cmp expected.gpg actual.gpg
+          [[ $(du -sb site | cut -f1) -lt 1000000000 ]]
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-release
+          path: assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+          retention-days: 7
+
+  publish:
+    needs: [build, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -19,13 +102,13 @@ jobs:
       contents: write
     steps:
       # Do not check out or execute repository code with the publishing token.
-      - name: Download and verify the tested assets
+      - name: Download and verify the signed assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?-r[1-9][0-9]*$ ]]
-          gh run download "$GITHUB_RUN_ID" --name fcitx5-0c-ime-x86_64 --dir assets
+          gh run download "$GITHUB_RUN_ID" --name signed-release --dir assets
           cd assets
           sha256sum --check SHA256SUMS
           sha256sum --check SOURCES.sha256
@@ -45,7 +128,27 @@ jobs:
           cd assets
           gh release create "$tag" --verify-tag --latest \
             --title "0C IME Flatpak $tag" \
-            --notes "下載 .flatpak 檔案，依照 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。更新後請重啟 Fcitx5。若桌面不提供重啟，請參閱[更新說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#更新)。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/v$version)。" \
+            --notes "首次安裝可下載 .flatpak。從 0.9.10 或更早版本升級，請先依照[舊版遷移說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#舊版遷移) 切換至簽章來源。請參閱 [安裝說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#下載與安裝) 安裝或更新。更新後請重啟 Fcitx5。若桌面不提供重啟，請參閱[更新說明]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#更新)。附件提供對應的原始碼、模型與打包腳本。請參考[來源與授權]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#來源與授權)和[上游版本](https://github.com/0c-biggo/0c-ime/releases/tag/v$version)。" \
             "fcitx5-0c-ime_${package}_x86_64.flatpak" SHA256SUMS \
             "0c-ime-$version.tar.xz" "0c-ime-models-$version.tar.xz" \
             "0c-ime-flatpak-$package.tar.gz" SOURCES.sha256
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Prevent an old rerun from replacing the current remote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == "$GITHUB_REF_NAME" ]]
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

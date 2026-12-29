@@ -22,7 +22,8 @@ if HOME not in (b"/", b"/root", b"/app"):
 LEAK = re.compile(b"|".join(PATTERNS))
 PRIVATE = {".env", ".git", ".ssh", ".gnupg", ".aws", ".netrc", ".npmrc",
            ".git-credentials", ".pypirc", "id_rsa", "id_ed25519", "id_ecdsa",
-           "user.json", "settings.json", "__pycache__"}
+           "user.json", "settings.json", "__pycache__", "signing.pass", "recovery.pass",
+           "ci-signing-subkey.asc", "offline-backup.tar.gpg", "revoke.rev"}
 
 
 def check(data):
