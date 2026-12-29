@@ -21,7 +21,7 @@ rust_ref=org.freedesktop.Sdk.Extension.rust-stable/$arch/26.08
 # Refresh the upstream pins with python3 scripts/update-version.py <version>
 version=0.9.11
 # Flatpak revision, reset to 1 for each new upstream release.
-pkgrel=1
+pkgrel=2
 source_sha256=5a22cf439e77f7db8e3fb5784bf21e9b1f2e766d5f499e3a7dfe82313345fd76
 models_sha256=c3d6e47e6a37d937a9d87743abb4392d79bf253a1cc793351c0db6dc88ea4eed
 go_version=1.26.12
