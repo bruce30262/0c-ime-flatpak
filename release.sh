@@ -5,13 +5,20 @@ cd "$(dirname "$0")"
 die() { echo "$*" >&2; exit 1; }
 mode=latest
 dry_run=false
-for arg in "$@"; do
+notes=()
+while (( $# )); do
+    arg=$1
+    shift
     case "$arg" in
         --current|--rebuild)
             [[ $mode == latest ]] || die "Choose one release mode."
             mode=${arg#--} ;;
+        --notes)
+            [[ $# -gt 0 && ${#notes[@]} == 0 && $1 != --* ]] || die "Provide one summary after --notes."
+            notes=("--notes=$1")
+            shift ;;
         --dry-run) dry_run=true ;;
-        *) die "Usage: ./release.sh [--current | --rebuild] [--dry-run]" ;;
+        *) die "Usage: ./release.sh [--current | --rebuild] [--notes TEXT] [--dry-run]" ;;
     esac
 done
 
@@ -40,7 +47,7 @@ refs=$(git ls-remote --refs origin refs/heads/main "refs/tags/v$version" "refs/t
     die "Local main must match origin/main."
 # Older tags matched the entire upstream version, including suffixes like -1.
 if [[ $pkgrel == 1 ]] && grep -Fxq "refs/tags/v$version" <<<"$(cut -f2 <<<"$refs")"; then
-    die "v$version already represents revision 1. Use --rebuild."
+    die "v$version already represents revision 1. Use --rebuild --notes TEXT."
 fi
 if git show-ref --verify --quiet "refs/tags/$tag" || grep -Fxq "refs/tags/$tag" <<<"$(cut -f2 <<<"$refs")"; then
     die "$tag already exists. Check its Release workflow."
@@ -55,6 +62,16 @@ latest=$({ git tag --list "$pattern"; cut -f2 <<<"$refs"; } |
 printf '%s\n' "$latest" "$tag" | sort -VC || die "Found a newer package tag: $latest"
 
 echo "Release target: $tag"
+note_file=release-notes/$tag.md
+if [[ -f $note_file ]]; then
+    git ls-files --error-unmatch -- "$note_file" >/dev/null || die "Commit $note_file first."
+fi
+if $dry_run && [[ $pkgrel != 1 && ! -f $note_file && ${#notes[@]} == 0 ]]; then
+    echo "Rebuilding will require --notes TEXT."
+else
+    summary=$(python3 scripts/release-notes.py "$tag" "${notes[@]}")
+    printf '%s\n' "$summary"
+fi
 if $dry_run; then
     echo "Dry run only. No files or refs changed."
     exit 0
@@ -64,9 +81,17 @@ case "$mode" in
     latest) python3 scripts/update-version.py "$version" ;;
     rebuild) sed -i "s/^pkgrel=.*/pkgrel=$pkgrel/" config.sh ;;
 esac
-if [[ $mode != current ]]; then
-    git diff --check -- config.sh
-    git commit --only -m "Prepare Flatpak $tag" -- config.sh
+files=()
+if [[ $mode != current ]]; then files+=(config.sh); fi
+if (( ${#notes[@]} )); then
+    mkdir -p release-notes
+    (set -C; printf '%s\n' "$summary" > "$note_file")
+    files+=("$note_file")
+fi
+if (( ${#files[@]} )); then
+    git add -- "${files[@]}"
+    git diff --cached --check -- "${files[@]}"
+    git commit --only -m "Prepare Flatpak $tag" -- "${files[@]}"
 fi
 git tag "$tag" HEAD
 if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"; then

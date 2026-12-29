@@ -36,9 +36,11 @@ bash tests/test-bundle.sh
 
 標籤格式為 `v<上游版本>-r<打包修訂號>`。例如上游 `0.9.11-1` 首次打包為 `v0.9.11-1-r1`，再次打包為 `v0.9.11-1-r2`。舊版保留原標籤，視為首次打包。
 
-- `./release.sh` 偵測上游新版，更新雜湊並將 `pkgrel` 重設為 1。
-- `./release.sh --rebuild` 將目前的 `pkgrel` 加 1，保留上游版本與雜湊。
+- `./release.sh` 偵測上游新版，更新雜湊並將 `pkgrel` 重設為 1。發行說明預設寫「更新至靈犀注音 X.Y.Z」，並附上游連結。
+- `./release.sh --rebuild --notes "修正系統範圍安裝失敗的問題"` 將 `pkgrel` 加 1，保留上游版本與雜湊。
 - `./release.sh --current` 僅用於發佈已手動備妥且尚未發佈的版本。
+
+重打包（`-r2` 起）必須說明改動。`--notes` 會將摘要存入 `release-notes/<完整標籤>.md` 並一併提交。也可事先提交這個檔案，發版時省略 `--notes`。
 
 以上指令會推送至 GitHub，發布成功後一律設為 Latest。加上 `--dry-run` 會檢查工作目錄、遠端分支與標籤並預覽版號，不修改檔案或推送。`python3 tests/test-release.py` 以暫存 Git 倉庫離線驗證發版流程。若只想測試建置，可手動執行 0C Flatpak workflow 並下載產物。
 

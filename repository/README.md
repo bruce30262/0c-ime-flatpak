@@ -18,10 +18,12 @@
 
 ## 發行與驗證
 
-一般更新使用 `./release.sh`，重打包用 `./release.sh --rebuild`。已先將版號與雜湊合併到 main、尚未發行時使用 `./release.sh --current`。可在各指令加上 `--dry-run`。
+上游發布新版時，執行 `./release.sh`，發行說明會自動列出上游版號和連結。已先將版號與雜湊合併到 main、尚未發行時使用 `./release.sh --current`。可在各指令加上 `--dry-run` 預覽。
+
+同一上游版本重打包時，請寫明本次改動，例如 `./release.sh --rebuild --notes "修正系統範圍安裝失敗的問題"`。摘要會與版號一起提交。也可事先提交 `release-notes/<完整標籤>.md`，例如 [v0.9.11-r2.md](../release-notes/v0.9.11-r2.md)，再執行 `./release.sh --rebuild`。
 
 - 建置完成後，簽章工作會檢查提交已在 main 的歷史內，並核對目前的 config.sh。簽章工作只有讀取權限。只有匯入步驟取得子金鑰和密碼，簽署完成即清除臨時金鑰圈。
-- 發布工作只取得已簽署的附件，不執行專案腳本。發布成功後才部署 Pages。若只有部署失敗，在該次 Actions 使用 **Re-run failed jobs**，保留原本的 Release 和同一份 Pages 產物。產物保留 7 天，逾期應發行新的打包修訂。請勿移動已發布的標籤。
+- 發布工作讀取簽章工作傳來的附件與發行說明，不執行專案腳本。發布成功後才部署 Pages。若只有部署失敗，在該次 Actions 使用 **Re-run failed jobs**，保留原本的 Release 和同一份 Pages 產物。產物保留 7 天，逾期應發行新的打包修訂。請勿移動已發布的標籤。
 - 用 `flatpak remote-info zeroc org.fcitx.Fcitx5.Addon.ZeroC` 驗證新版本。若是首次安裝單檔套件，請改用 `flatpak info --show-origin org.fcitx.Fcitx5.Addon.ZeroC` 顯示的來源名稱。核對新舊版本、下載校驗、更新後可輸入，並檢查 `flatpak remotes --show-details` 中該來源沒有 `no-gpg-verify`。
 - 用 `gpg --show-keys --with-subkey-fingerprint repository/signing-key.asc` 檢查到期日。目前主金鑰與簽章子金鑰都沒有到期日。發行時會先匯入這份公鑰，因此同一把子金鑰調整效期後，原有的 Secrets 仍可使用。更換子金鑰時，請更新 Secrets，並確認既有用戶端已取得新公鑰。只替換 repo 內的公鑰不會同步更新既有用戶端的信任設定。
 - 若懷疑子金鑰外洩，立即停用發布、移除環境 Secrets，使用離線主金鑰撤銷該子金鑰，並另行公告新指紋及安全遷移方式。刪除 Secrets 不能撤回已匯出的私鑰。

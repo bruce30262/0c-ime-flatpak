@@ -30,7 +30,7 @@ class ReleaseTests(unittest.TestCase):
         self.command("git", "config", "user.name", "Test")
         self.command("git", "config", "user.email", "test@example.invalid")
         (self.repo / "scripts").mkdir()
-        for name in ("release.sh", "scripts/update-version.py"):
+        for name in ("release.sh", "scripts/update-version.py", "scripts/release-notes.py"):
             shutil.copy(ROOT / name, self.repo / name)
         (self.repo / "config.sh").write_text("version=1.9.0-1\npkgrel=1\nsource_sha256=a\nmodels_sha256=b\n")
         self.command("git", "add", ".")
@@ -90,6 +90,58 @@ class ReleaseTests(unittest.TestCase):
         self.command("./release.sh", "--current")
         self.assertIn("refs/tags/v1.9.2-r1", self.command("git", "ls-remote", "origin").split())
 
+    def test_release_notes(self):
+        self.upstream("1.9.1-1")
+        self.assertIn("更新至靈犀注音 1.9.1-1。", self.command("./release.sh"))
+        render = ("python3", "scripts/release-notes.py", "--repo-url", "https://example.org/repo")
+        first = self.command(*render, "v1.9.1-1-r1")
+        self.assertTrue(first.startswith("更新至靈犀注音 1.9.1-1。"))
+        self.assertIn("/blob/main/README.md#下載與安裝", first)
+        self.assertIn("/blob/main/README.md#更新", first)
+        self.assertIn("/blob/main/README.md#舊版遷移", first)
+        self.assertIn("/blob/v1.9.1-1-r1/README.md#來源與授權", first)
+        self.assertIn("/releases/tag/v1.9.1-1)", first)
+        tag = "v1.9.1-1-r2"
+        self.command(*render, tag, fail=True)
+        summary = "- 修正 `--system` 安裝。\n- $(touch unsafe) & **Markdown**"
+        args = ("./release.sh", "--rebuild", "--notes", summary)
+        self.assertIn(summary, self.command(*args, "--dry-run"))
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+        self.command(*args)
+        self.assertEqual(self.command("git", "show", f"{tag}:release-notes/{tag}.md"), summary)
+        self.assertTrue(self.command(*render, tag).startswith(summary))
+        self.command(*render, "v1.9.1-1-r3", fail=True)
+        self.assertFalse((self.repo / "unsafe").exists())
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+
+    def test_missing_or_invalid_rebuild_notes_do_not_push(self):
+        for args in [(), ("--notes",), ("--notes", "--dry-run"), ("--notes", "  "),
+                     ("--notes", "one", "--notes", "two")]:
+            self.command("./release.sh", "--rebuild", *args, fail=True)
+        self.assertEqual(self.initial, self.command("git", "ls-remote", "origin"))
+        self.assertFalse(self.command("git", "status", "--porcelain"))
+        self.assertFalse(self.command("git", "tag", "--list"))
+
+    def test_current_rebuild_needs_its_own_notes(self):
+        config = self.repo / "config.sh"
+        config.write_text(config.read_text().replace("pkgrel=1", "pkgrel=2"))
+        self.command("git", "commit", "-am", "Set revision")
+        self.command("git", "push", "origin", "main")
+        self.command("./release.sh", "--current", fail=True)
+        self.command("./release.sh", "--current", "--notes", "修正設定")
+        self.assertEqual(self.command("git", "show", "v1.9.0-1-r2:release-notes/v1.9.0-1-r2.md"), "修正設定")
+
+    def test_prepared_notes_are_not_overwritten(self):
+        path = self.repo / "release-notes/v1.9.0-1-r2.md"
+        path.parent.mkdir()
+        path.write_text("修正安裝")
+        self.command("git", "add", "release-notes")
+        self.command("git", "commit", "-m", "Prepare summary")
+        self.command("git", "push", "origin", "main")
+        self.command("./release.sh", "--rebuild", "--notes", "overwrite", fail=True)
+        self.assertIn("修正安裝", self.command("./release.sh", "--rebuild"))
+        self.assertEqual(path.read_text(), "修正安裝")
+
     def test_invalid_version(self):
         for version in ("1.9.1-r1", "1.9.1-rc1", "1.9", "1.9.1-", "1.9.1.2"):
             self.upstream(version)
@@ -106,16 +158,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("v1.9.1-r2", self.command("./release.sh", "--rebuild", "--dry-run"))
         self.assertEqual(pins, config.read_text())
         self.assertEqual(refs, self.command("git", "ls-remote", "origin"))
-        self.command("./release.sh", "--rebuild")
+        self.command("./release.sh", "--rebuild", "--notes", "修正套件")
         self.assertEqual(original, self.command("git", "rev-parse", "v1.9.1-r1"))
         self.assertEqual(pins.replace("pkgrel=1", "pkgrel=2"), config.read_text())
         self.command("python3", "scripts/update-version.py", "1.9.1")
         self.assertFalse(self.command("git", "status", "--porcelain"))
-        self.command("./release.sh", "--rebuild")
+        self.command("./release.sh", "--rebuild", "--notes", "修正套件")
         self.upstream("1.9.1-1")
         self.command("./release.sh")
         self.assertIn("pkgrel=1", config.read_text())
-        self.command("./release.sh", "--rebuild")
+        self.command("./release.sh", "--rebuild", "--notes", "修正套件")
         self.upstream("1.9.1-2")
         self.command("./release.sh")
         refs = self.command("git", "ls-remote", "origin").split()
@@ -129,7 +181,7 @@ class ReleaseTests(unittest.TestCase):
         self.command("git", "push", "origin", "main", "HEAD:refs/tags/v1.9.1")
         self.command("./release.sh", "--current", "--dry-run", fail=True)
         self.command("./release.sh", "--current", fail=True)
-        self.command("./release.sh", "--rebuild")
+        self.command("./release.sh", "--rebuild", "--notes", "修正套件")
         refs = self.command("git", "ls-remote", "origin").split()
         self.assertIn("refs/tags/v1.9.1", refs)
         self.assertNotIn("refs/tags/v1.9.1-r1", refs)
@@ -138,7 +190,7 @@ class ReleaseTests(unittest.TestCase):
     def test_legacy_tag_with_upstream_suffix_counts_as_first_build(self):
         self.command("git", "push", "origin", "HEAD:refs/tags/v1.9.0-1")
         self.command("./release.sh", "--current", "--dry-run", fail=True)
-        self.command("./release.sh", "--rebuild")
+        self.command("./release.sh", "--rebuild", "--notes", "修正套件")
         refs = self.command("git", "ls-remote", "origin").split()
         self.assertIn("refs/tags/v1.9.0-1", refs)
         self.assertIn("refs/tags/v1.9.0-1-r2", refs)

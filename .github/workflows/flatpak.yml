@@ -42,6 +42,7 @@ jobs:
             [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]
             [[ $pkgrel =~ ^[1-9][0-9]*$ ]]
             [[ $GITHUB_REF_NAME == "v$package_version" ]]
+            python3 scripts/release-notes.py "$GITHUB_REF_NAME" >/dev/null
             echo "source_version=$version" >> "$GITHUB_OUTPUT"
           fi
           bash tests/test-config.sh
@@ -113,6 +114,8 @@ jobs:
         run: |
           source config.sh
           package=${GITHUB_REF_NAME#v}
+          python3 scripts/release-notes.py "$GITHUB_REF_NAME" \
+            --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > out/RELEASE_NOTES.md
           git archive --prefix="0c-ime-flatpak-$package/" -o "out/0c-ime-flatpak-$package.tar.gz" HEAD
           cp ".cache/0c-ime-$version.tar.xz" ".cache/0c-ime-models-$version.tar.xz" out/
           cd out
@@ -134,3 +137,4 @@ jobs:
             out/*.tar.gz
             out/*.tar.xz
             out/SOURCES.sha256
+            out/RELEASE_NOTES.md
