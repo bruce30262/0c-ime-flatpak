@@ -1,0 +1,56 @@
+name: Refresh 0.9.11-r1 documentation links
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-release-links.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flatpak-release
+  cancel-in-progress: false
+
+jobs:
+  update-links:
+    if: github.repository == 'bruce30262/0c-ime-flatpak' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Update only the three user guide links in v0.9.11-r1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api "$repo/releases/latest" > before.json
+          python3 - <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+
+          release = json.loads(Path('before.json').read_text())
+          if release['id'] != 501823211 or release['tag_name'] != 'v0.9.11-r1':
+              raise SystemExit('The current release has changed')
+          old = release['body']
+          if sha256(old.encode()).hexdigest() != 'f22989d7cff92e1d9779f9255c1058d06f015d6953bfa2ba4f243fc8545c5537':
+              raise SystemExit('Release notes have changed since review')
+          root = 'https://github.com/bruce30262/0c-ime-flatpak/blob/'
+          new = old
+          for heading in ('下載與安裝', '舊版遷移', '更新'):
+              new = new.replace(f'{root}v0.9.11-r1/README.md#{heading})', f'{root}main/README.md#{heading})')
+          if sha256(new.encode()).hexdigest() != 'f3005945508289235148a2f0487438f6a69fec4635afde206ef32919bc1f410c':
+              raise SystemExit('Unrecognized link changes')
+          Path('edit.json').write_text(json.dumps({'body': new}))
+          PY
+          gh api --method PATCH "$repo/releases/501823211" --input edit.json > after.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path('after.json').read_text())
+          change = json.loads(Path('edit.json').read_text())
+          if result['body'] != change['body']:
+              raise SystemExit('The release body does not match the intended edit')
+          PY
